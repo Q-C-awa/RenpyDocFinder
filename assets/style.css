@@ -763,8 +763,12 @@ dl:has(> dt.flash-anchor) > dd {
   border-radius: var(--radius-xl);
   box-shadow: var(--elev-3);
   padding: 22px 22px 14px;
-  transform: translateY(10px) scale(.98);
-  transition: transform var(--trans), background var(--trans), color var(--trans), border-color var(--trans);
+  transform: translateY(16px) scale(.965);
+  transition:
+    transform .38s cubic-bezier(.16, 1, .3, 1),
+    opacity .26s ease,
+    background var(--trans), color var(--trans), border-color var(--trans);
+  will-change: transform, opacity;
 }
 .dlg-scrim.show .dialog { transform: none; }
 .dialog-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -790,6 +794,41 @@ dl:has(> dt.flash-anchor) > dd {
 .dlg-btn.tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .dlg-btn[disabled] { opacity: .55; cursor: default; }
 .dialog-status { margin-top: 12px; font-size: 12.5px; color: var(--md-on-surface-variant); min-height: 18px; }
+
+/* 更新进度条：对话框内真实进度（下载 → 重建索引 → 写入本地） */
+.dlg-progress { margin: 14px 0 2px; }
+.dlg-progress-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-size: 12.5px; color: var(--md-on-surface-variant); margin-bottom: 7px;
+}
+.dlg-progress-head b {
+  font-variant-numeric: tabular-nums; font-weight: 700;
+  color: var(--md-primary); transition: color var(--trans-fast);
+}
+.dlg-progress-track {
+  position: relative; height: 7px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--md-primary) 13%, var(--md-surface-container-highest));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-outline-variant) 60%, transparent);
+}
+.dlg-progress-fill {
+  position: relative; display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg,
+    var(--md-primary),
+    color-mix(in srgb, var(--md-tertiary) 55%, var(--md-primary)));
+  transition: width .42s cubic-bezier(.2, .9, .2, 1);
+}
+/* 未完成时有一道很淡的流光，表示还在动 */
+.dlg-progress-fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent);
+  animation: dlg-shine 1.3s ease-in-out infinite;
+}
+.dlg-progress.done .dlg-progress-fill::after { content: none; }
+.dlg-progress.done .dlg-progress-head b { color: var(--md-primary); }
+@keyframes dlg-shine {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
+}
 
 /* ============ 右键快捷菜单 ============ */
 .ctx-menu {
@@ -823,6 +862,24 @@ dl:has(> dt.flash-anchor) > dd {
 /* ============ 动画 ============ */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* 视图切换与列表浮现：更长的缓出尾巴，读起来更顺 */
+.view { animation-duration: .34s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+.results-list .result-card,
+.result-list .result-card {
+  animation: rise .36s cubic-bezier(.22, 1, .36, 1) both;
+}
+.results-list .result-card:nth-child(1), .result-list .result-card:nth-child(1) { animation-delay: .01s; }
+.results-list .result-card:nth-child(2), .result-list .result-card:nth-child(2) { animation-delay: .05s; }
+.results-list .result-card:nth-child(3), .result-list .result-card:nth-child(3) { animation-delay: .09s; }
+.results-list .result-card:nth-child(4), .result-list .result-card:nth-child(4) { animation-delay: .13s; }
+.results-list .result-card:nth-child(5), .result-list .result-card:nth-child(5) { animation-delay: .17s; }
+.results-list .result-card:nth-child(6), .result-list .result-card:nth-child(6) { animation-delay: .21s; }
+.results-list .result-card:nth-child(n+7), .result-list .result-card:nth-child(n+7) { animation-delay: .24s; }
+/* 目录芯片换成胶囊手感：按下有轻微回弹 */
+.toc-chip { transition: background var(--trans-fast), color var(--trans-fast), border-color var(--trans-fast), transform .18s cubic-bezier(.2, .9, .2, 1); }
+.toc-chip:active { transform: scale(.95); }
+.chip:active, .tonal-btn:active, .dlg-btn:active { transform: scale(.97); }
 .spinning svg { animation: spin 1s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {

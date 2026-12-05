@@ -1,48 +1,49 @@
 # RenpyDoc Finder 手机版（Android）
 
-原生安卓界面（Material 3）：MaterialToolbar 顶栏（品牌 + 搜索 + 原文）、左侧抽屉目录、
-搜索结果卡片列表、文档页（WebView 渲染正文 + 章节芯片条）、底部状态栏。
-搜索内核与电脑版一致（`SearchEngine.kt` 是电脑版 `assets/app.js` 搜索算法的移植）。
+整屏 WebView 直接跑电脑版的网页 UI：`index.html` + `assets/style.css` + `assets/app.js` + `data/`。
+Android 侧只做外壳——提供资源、注入手机适配、处理系统栏与返回键、提供文档更新通道。
 
-## 界面结构
-
-```
-[☰] Ren'Py 文档助手 / RenpyDoc Finder        ← 顶栏（品牌两行）
-[ 🔍 搜索函数 / 变量 / 标签 / 正文  × ] [原文]
-全部 · API条目 · 变量 · 标签 · 正文            ← 结果筛选（仅搜索时出现）
-────────────────────────────────────────
-文档页：  [←] [中文] 标题
-        章节芯片条（可横滑，自动跟随当前章节）
-        WebView 正文（代码高亮 / 点击复制 / 图片 / 内链）
-结果页： 共 N 条结果 · X ms · 中文索引 + 结果卡片
-────────────────────────────────────────
-中文 103 页   英文 113 页 · v8.5.4      更新状态   ← 底部状态栏
-```
-
-侧边抽屉（`.nav_header`）从上到下：
+## 目录与数据流
 
 ```
-文档目录                            [N 项]
-[ 中文 | EN ]                         ← 语言切换（滑块动画）
-[ 🌙 深色 ]                           ← 主题：点一下切深浅色
-[ ⟳ 检查文档更新 ] + 状态文字
-起步 / 进阶 / … （电脑版原版分组与条目）
-打开中文文档仓库 / 打开英文官方文档        ← 电脑版侧边栏底部链接
+APK assets/web/            电脑版网页与文档（构建时由 syncWebAssets 拷入）
+        web/index.html     页面（Kotlin 侧注入 mobile.css / mobile-boot.js / mobile.js / mobile-update.js）
+        web/assets/…       style.css、app.js、图标
+        web/data/…         文档数据（meta.js + *.chunk.N.js + *.pages.N.js）
+        web/core.js        文档解析与索引构建核心（build/core.js）
+
+App 私有目录 files/docs/current/   ← 实际加载的文档（首次启动从 assets 释放）
+                files/docs/staging/   ← 应用内更新时的临时目录，写完整体替换 current
+                files/docs/extract-tmp/ ← 释放内置文档时的临时目录
 ```
 
-## 顶部状态栏那条
+关键点：**文档不再只存在于 APK 里**。
 
-状态栏区域用**主题底色**：浅色 `#FEF7FF`、深色 `#141218`（即 MD3 的 surface，
-和文档正文区域同色，不再是一条割裂的"占位条"）。
-- Android 15+ 强制边到边时：根布局背景（`surfaceColor()`）+ 系统栏内边距；
-- Android 14 及以下：`android:statusBarColor = @color/md_surface`。
-两条路径颜色一致，并随 App 深浅色主题切换（状态栏图标颜色同步切换）。
+1. 启动时 `DocStore.ensureBundled()` 把 `assets/web/data` 下的文档与 `assets/web/assets/docimg` 下的图片
+   释放到 `files/docs/current/`（已存在就跳过；换了新 APK 且用户没在应用内更新过时自动刷新一次）。
+2. WebView 的 `/web/data/xxx.js`、`/web/assets/docimg/...` 请求由 `webHandler` 优先从私有目录返回，
+   没有才回退到 APK 内置资源——所以更新文档不需要重新打包 APK。
+3. 应用内更新（`mobile-update.js`）：下载最新中英文文档源 → 用 `core.js` 现场重建索引 →
+   经 Bridge 写入 `staging/` → 整体替换 `current/` → 刷新页面即生效。
 
-## 文档数据
+## 外壳提供的接口（`window.renpyDocUpdate`）
 
-`app/src/main/assets/docs/`（由 `package_bat/安卓-生成数据.bat` 生成）：
-`meta.json` + `index-zh/en.ndjson` + `home-zh/en.html` + `html/<lang>/<slug>.html`。
-生成脚本读取电脑版 `data/`，保证与电脑版同源。
+| 方法 | 说明 |
+| --- | --- |
+| `check()` | 更新检测（Gitee 最近提交 + renpy.org 版本号），由 `UpdateChecker` 完成 |
+| `syncDocs(payload)` | 文档更新：`mobile-update.js` 覆盖为页面内实现（下载 → 重建 → 写私有目录） |
+| `openExternal(url)` | 用系统浏览器打开外链 |
+| `onProgress` | 进度回调走 `window.__rpdProgress(pct, 文字)`，供对话框进度条消费 |
+
+Bridge（`Android.`）暴露给网页的还有：`docsInfo()`、`beginUpdate()`、`writeDocFile()`、`commitUpdate()`、
+`abortUpdate()`、`resetDocs()`、`fetchText(token,url)`（原生发请求，绕开跨域）。
+
+## 手机适配（全部在 assets 里，不动电脑版代码）
+
+- `mobile-boot.js`：默认浅色主题、`window.renpyDocUpdate` 桥接
+- `mobile.css`：系统栏内边距、顶栏 TOC、无毛玻璃、触摸反馈、代码复制按钮尺寸
+- `mobile.js`：侧边栏收纳语言/主题/更新入口、全屏水波纹、TOC 固定到顶栏
+- `mobile-update.js`：文档更新引擎（下载源文档、调用 core.js 重建、写入私有目录）
 
 ## 构建
 
@@ -53,13 +54,15 @@ gradlew.bat assembleDebug
 gradlew.bat assembleRelease
 ```
 
+`app/build.gradle.kts` 里的 `syncWebAssets` / `syncBrandIcon` 会在构建前把电脑版的网页、文档数据、
+构建核心与图标复制进 APK。
+
 ## 备注
 
-- 启动图标用电脑版自己的 `assets/ico/window-icon.png`（构建时由 `syncBrandIcon` 拷入）。
-- 更新检测只提示版本差异；手机版数据在安装包内，同步最新文档需要重新跑打包脚本再重新构建。
+- 启动图标用电脑版自己的 `assets/ico/window-icon.png`（`syncBrandIcon` 拷入）。
+- 文档版本戳：私有目录里的 `.stamp` 记录释放时的 APK versionCode，`.source` 记录来源（bundle / update）；
+  用户应用内更新过（update）后，换新 APK 也不会覆盖用户的文档。
 - 崩溃会写 `filesDir/crash.log`，下次启动弹窗显示堆栈，便于定位闪退。
-- `app/build.gradle.kts` 里保留了 `syncWebAssets` 任务（把电脑版网页 UI 打进 APK 的整屏 WebView 方案），
-  默认不启用；需要那个方案时，把 `assets.srcDir(webAssetsDir...)` 那行取消注释即可。
 
 ## 常见问题
 
@@ -69,4 +72,6 @@ material 锁 1.11.0（1.13+ 引入 `<macro>` 资源，AGP 8.13.2 的 aapt2 不�
 "Can not extract resource from ParsedResource"），并在 `app/build.gradle.kts` 用
 `resolutionStrategy.force` 锁死。以后整体升到 AGP 9.1+ / compileSdk 37 再一起调高。
 
-**Sync 成功但首页空白**：说明还没生成文档数据，先跑 `package_bat/安卓-生成数据.bat`。
+**首页空白**：私有目录与 APK 内置文档都缺失，通常是 `data/` 没生成就构建（`syncWebAssets` 拷不到数据）。
+
+**想回到 APK 自带文档**：页面里调用 `window.RPDDocs.reset()`（或 `window.renpyDocUpdate.resetDocs()`）。

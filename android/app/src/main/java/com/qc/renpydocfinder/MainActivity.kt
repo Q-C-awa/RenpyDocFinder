@@ -27,6 +27,8 @@ import androidx.webkit.WebViewAssetLoader
 import com.qc.renpydocfinder.databinding.ActivityMainBinding
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -49,6 +51,9 @@ class MainActivity : AppCompatActivity() {
 
     private val assetsHandler by lazy { WebViewAssetLoader.AssetsPathHandler(this) }
 
+    /** 文档私有目录：APK 内置文档释放到这里，应用内更新也写这里 */
+    private val docStore by lazy { DocStore(this) }
+
     /** 最近一次的系统栏尺寸（left, top, right, bottom），页面加载完成后重放一次 */
     private var shellInsets: IntArray? = null
 
@@ -62,16 +67,38 @@ class MainActivity : AppCompatActivity() {
                 val boot = readAsset("mobile-boot.js") ?: ""
                 val css = readAsset("mobile.css") ?: ""
                 val mobile = readAsset("mobile.js") ?: ""
+                /* 应用内文档更新引擎：下载 -> 用 build/core.js 重建 -> 写入私有目录 */
+                val docUpdate = readAsset("mobile-update.js") ?: ""
                 val injected = html
                     .replaceFirst(
                         "<head>",
                         "<head>\n<script>" + boot + "</script>\n<style>" + css + "</style>"
                     )
-                    .replaceFirst("</body>", "<script>" + mobile + "</script>\n</body>")
+                    .replaceFirst(
+                        "</body>",
+                        "<script>" + mobile + "</script>\n<script>" + docUpdate + "</script>\n</body>"
+                    )
                 return WebResourceResponse(
                     "text/html", "utf-8",
                     ByteArrayInputStream(injected.toByteArray(Charsets.UTF_8))
                 )
+            }
+            /* 文档数据一律优先读私有目录（可被应用内更新覆盖），没有再回退到 APK 内置资源 */
+            if (path.startsWith("data/")) {
+                val bytes = docStore.read(path.removePrefix("data/"))
+                if (bytes != null) {
+                    return WebResourceResponse(
+                        "application/javascript", "utf-8", ByteArrayInputStream(bytes)
+                    )
+                }
+            }
+            /* 文档图片同样从私有目录提供（没有就回退到 APK 内置） */
+            if (path.startsWith("assets/docimg/")) {
+                val rel = path.removePrefix("assets/docimg/")
+                val bytes = docStore.readImage(rel)
+                if (bytes != null) {
+                    return WebResourceResponse(mimeOf(rel), null, ByteArrayInputStream(bytes))
+                }
             }
             /* 其余资源都在 assets/web/ 下 */
             return assetsHandler.handle("web/" + path)
@@ -95,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         applySystemBarInsets()
         binding.webView.setBackgroundColor(surfaceColor())
         setupWebView()
-        binding.webView.loadUrl(HOME_URL)
+        prepareDocsThenLoad()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -107,6 +134,32 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    /**
+     * 启动流程：先把 APK 内置文档释放到私有目录（只在缺失时执行一次），再从私有目录加载页面。
+     * 这样文档可以被应用内更新覆盖，更新文档不再需要重新打包 APK。
+     */
+    private fun prepareDocsThenLoad() {
+        binding.webProgress.visibility = View.VISIBLE
+        val stamp = appVersionStamp()
+        io.execute {
+            var ok = false
+            try {
+                ok = docStore.ensureBundled(bundleStamp = stamp)
+            } catch (e: Exception) {
+                ok = false
+            }
+            val ready = ok
+            mainHandler.post {
+                binding.webProgress.visibility = View.GONE
+                if (!ready) {
+                    /* 释放失败时仍然加载：网页层会退回到 APK 内置资源 */
+                    android.util.Log.w("RenpyDoc", "文档释放失败，使用 APK 内置资源")
+                }
+                binding.webView.loadUrl(HOME_URL)
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -264,7 +317,68 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun syncDocs(token: String?, payload: String?) {
             val t = token ?: return
-            finishBridge(t, false, "手机版文档打包在安装包内，请重新运行打包脚本后重装")
+            finishBridge(t, false, "下载与重建由页面内的更新引擎完成（window.RPDDocs）")
+        }
+
+        /** 私有目录状态（JSON）：是否就绪、文件数、体积、文档生成时间与版本 */
+        @JavascriptInterface
+        fun docsInfo(): String = try { docStore.info() } catch (e: Exception) { "{}" }
+
+        /** 开始一次更新：清空 staging 目录 */
+        @JavascriptInterface
+        fun beginUpdate(): Boolean = try { docStore.beginUpdate() } catch (e: Exception) { false }
+
+        /** 写入一个数据文件到 staging（内容是 JS 文本） */
+        @JavascriptInterface
+        fun writeDocFile(name: String?, content: String?): Boolean {
+            if (name == null || content == null) return false
+            return try { docStore.writeUpdate(name, content) } catch (e: Exception) { false }
+        }
+
+        /** 全部写完后整体替换成新文档 */
+        @JavascriptInterface
+        fun commitUpdate(): Boolean = try { docStore.commitUpdate() } catch (e: Exception) { false }
+
+        @JavascriptInterface
+        fun abortUpdate() {
+            try { docStore.abortUpdate() } catch (e: Exception) { /* ignore */ }
+        }
+
+        /** 丢掉应用内更新的文档，恢复成 APK 内置文档 */
+        @JavascriptInterface
+        fun resetDocs(): Boolean = try {
+            docStore.resetToBundled(appVersionStamp())
+        } catch (e: Exception) {
+            false
+        }
+
+        /** 下载文本（RST / HTML），由原生侧发请求，绕开网页的跨域限制 */
+        @JavascriptInterface
+        fun fetchText(token: String?, url: String?) {
+            val t = token ?: return
+            val target = url ?: return
+            io.execute {
+                var ok = false
+                var payload = "下载失败"
+                try {
+                    val conn = URL(target).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 30000
+                    conn.instanceFollowRedirects = true
+                    conn.setRequestProperty("User-Agent", UA)
+                    val code = conn.responseCode
+                    if (code in 200..299) {
+                        payload = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+                        ok = true
+                    } else {
+                        payload = "HTTP " + code
+                    }
+                    try { conn.disconnect() } catch (e: Exception) { /* ignore */ }
+                } catch (e: Exception) {
+                    payload = e.message ?: "网络错误"
+                }
+                finishBridge(t, ok, payload)
+            }
         }
     }
 
@@ -280,6 +394,28 @@ class MainActivity : AppCompatActivity() {
         assets.open(path).use { it.readBytes().toString(Charsets.UTF_8) }
     } catch (e: Exception) {
         null
+    }
+
+    /** 图片的 MIME 类型（WebView 需要，否则有的图片会当文本显示） */
+    private fun mimeOf(name: String): String {
+        val lower = name.lowercase()
+        return when {
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            lower.endsWith(".gif") -> "image/gif"
+            lower.endsWith(".webp") -> "image/webp"
+            lower.endsWith(".svg") -> "image/svg+xml"
+            else -> "application/octet-stream"
+        }
+    }
+
+    /** 当前安装包的版本号，用来判断是否需要用新 APK 内置的文档刷新私有目录 */
+    private fun appVersionStamp(): String = try {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        code.toString()
+    } catch (e: Exception) {
+        ""
     }
 
     private fun surfaceColor(): Int {
@@ -326,6 +462,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val CRASH_LOG = "crash.log"
+        private const val UA = "RenPyDoc-Finder/1.0"
         private const val HOME_URL = "https://appassets.androidplatform.net/web/index.html"
 
         /** 返回键：先关侧边栏，再交给网页的 Esc（电脑版的返回逻辑） */

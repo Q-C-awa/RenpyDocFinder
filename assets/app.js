@@ -1861,6 +1861,53 @@
       })
   }
 
+  /* ---------------- 更新进度条 ---------------- */
+  /* 对话框内进度条：pct 0..100，stage 为当前阶段文字（下载文档 / 重建索引 / 写入本地） */
+  function setDlgProgress(pct, stage) {
+    if (!updateDlg) return
+    var box = updateDlg.querySelector('#dlgProgress')
+    if (!box) return
+    box.hidden = false
+    var p = Math.max(0, Math.min(100, Math.round(pct || 0)))
+    var fill = box.querySelector('#dlgFill')
+    var pctEl = box.querySelector('#dlgPct')
+    var stageEl = box.querySelector('#dlgStage')
+    if (fill) fill.style.width = p + '%'
+    if (pctEl) pctEl.textContent = p + '%'
+    if (stageEl && stage) stageEl.textContent = stage
+    box.classList.toggle('done', p >= 100)
+  }
+
+  /* 订阅外壳上报的进度：
+     - Electron：preload 暴露 onProgress
+     - 手机版：mobile-update.js 直接回调 window.__rpdProgress
+     - pywebview：轮询 api.sync_progress() */
+  function onSyncProgress(cb) {
+    if (window.renpyDocUpdate && typeof window.renpyDocUpdate.onProgress === 'function') {
+      var off = window.renpyDocUpdate.onProgress(cb)
+      return function () { if (typeof off === 'function') { try { off() } catch (e) { /* ignore */ } } }
+    }
+    window.__rpdProgressCb = cb
+    var timer = null
+    var api = window.pywebview && window.pywebview.api
+    if (api && typeof api.sync_progress === 'function') {
+      timer = setInterval(function () {
+        api.sync_progress().then(function (p) {
+          if (p && p.running) cb(p.pct, p.stage)
+        }).catch(function () { /* ignore */ })
+      }, 500)
+    }
+    return function () {
+      if (window.__rpdProgressCb === cb) window.__rpdProgressCb = null
+      if (timer) clearInterval(timer)
+    }
+  }
+  window.__rpdProgress = function (pct, stage) {
+    if (typeof window.__rpdProgressCb === 'function') {
+      try { window.__rpdProgressCb(pct, stage) } catch (e) { /* ignore */ }
+    }
+  }
+
   /* ---------------- 更新询问对话框（主题同步） ---------------- */
   var updateDlg = null
   function hideUpdateDialog() {
@@ -1883,6 +1930,10 @@
     html += '<div class="dialog-head">' + iconRef('cloud-done') + '<div class="dialog-title">检测到文档更新</div></div>'
     html += '<div class="dialog-text">' + lines.map(function (l) { return '<div>' + l + '</div>' }).join('') 
     html += '<div style="margin-top:10px">是否立即同步更新本地索引？同步会重新下载文档并重建搜索索引，完成后自动刷新。</div></div>'
+    html += '<div class="dlg-progress" id="dlgProgress" hidden>' +
+      '<div class="dlg-progress-head"><span id="dlgStage">准备中…</span><b id="dlgPct">0%</b></div>' +
+      '<div class="dlg-progress-track"><span class="dlg-progress-fill" id="dlgFill"></span></div>' +
+      '</div>'
     html += '<div class="dialog-status" id="dlgStatus"></div>'
     html += '<div class="dialog-actions">'
     html += '<button class="dlg-btn" data-act="later">稍后</button>'
@@ -1905,24 +1956,38 @@
       syncBtn.disabled = true
       syncBtn.textContent = '同步中…'
       statusEl.textContent = '正在下载最新文档并重建索引，请稍候…'
-      setProgress(true, 40)
+      setDlgProgress(2, '正在连接…')
+      setProgress(true, 6)
+      var stop = onSyncProgress(function (pct, label) {
+        setDlgProgress(pct, label)
+        setProgress(true, 6 + Math.max(0, Math.min(100, pct || 0)) * 0.9)
+      })
+      function finish() { if (stop) stop(); setProgress(false) }
       syncDocs().then(function (res) {
-        setProgress(false)
-        if (res && res.ok && res.dataUrl) {
-          statusEl.textContent = '同步完成，正在重新加载索引…'
-          return reloadWithBase(res.dataUrl).then(function () { hideUpdateDialog() })
+        if (res && res.ok) {
+          setDlgProgress(100, '同步完成，正在重新加载…')
+          statusEl.textContent = '同步完成，正在重新加载文档…'
+          if (res.dataUrl) {
+            return reloadWithBase(res.dataUrl).then(function () { finish(); hideUpdateDialog() })
+          }
+          finish()
+          setTimeout(function () { location.reload() }, 500)
+          return
         }
+        finish()
         syncBtn.disabled = false
         syncBtn.textContent = '立即同步'
+        setDlgProgress(0, '同步失败')
         var msg = (res && res.message) ? res.message : '同步失败，请稍后重试。'
         statusEl.textContent = msg
         if (res && res.reason === 'unsupported') {
           openExternal('https://gitee.com/kurororo666/Renpydoc-ranslate')
         }
       }).catch(function (err) {
-        setProgress(false)
+        finish()
         syncBtn.disabled = false
         syncBtn.textContent = '立即同步'
+        setDlgProgress(0, '同步失败')
         statusEl.textContent = '同步失败：' + esc(err && err.message ? err.message : err)
       })
     })

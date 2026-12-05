@@ -37,6 +37,8 @@ val syncWebAssets = tasks.register<Copy>("syncWebAssets") {
         into("web/data")
         include("*.js")
     }
+    /* 文档解析/构建核心：手机版应用内更新时在 WebView 里直接用它重建索引 */
+    from(rootProject.file("../build/core.js")) { into("web") }
     into(webAssetsDir)
 }
 
@@ -48,8 +50,8 @@ android {
         applicationId = "com.qc.renpydocfinder"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

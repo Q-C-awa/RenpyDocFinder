@@ -69,9 +69,19 @@ function httpGetBuffer(url, timeoutMs) {
   })
 }
 
-async function downloadAll(items, workers) {
+/* 同步进度：主进程把阶段与百分比推给页面（页面里的对话框进度条直接消费） */
+function reportSync(pct, label) {
+  try {
+    BrowserWindow.getAllWindows().forEach(function (w) {
+      if (w && !w.isDestroyed()) w.webContents.send('rpd:sync-progress', { pct: pct, label: label })
+    })
+  } catch (e) { /* ignore */ }
+}
+
+async function downloadAll(items, workers, onTick) {
   let index = 0
   let ok = 0
+  let done = 0
   const failed = []
   async function worker() {
     while (index < items.length) {
@@ -84,6 +94,8 @@ async function downloadAll(items, workers) {
       } catch (e) {
         failed.push(item.url)
       }
+      done++
+      if (onTick) { try { onTick(done, items.length) } catch (e) { /* ignore */ } }
     }
   }
   const pool = []
@@ -106,16 +118,19 @@ async function downloadFirst(urls, dest) {
   return false
 }
 
-async function downloadMany(items, workers) {
+async function downloadMany(items, workers, onTick) {
   let index = 0
   let ok = 0
+  let done = 0
   const failed = []
   async function worker() {
     while (index < items.length) {
       const item = items[index++]
-      const done = await downloadFirst(item.urls, item.dest)
-      if (done) ok++
+      const good = await downloadFirst(item.urls, item.dest)
+      if (good) ok++
       else failed.push(item.urls[0])
+      done++
+      if (onTick) { try { onTick(done, items.length) } catch (e) { /* ignore */ } }
     }
   }
   const pool = []
@@ -166,7 +181,9 @@ async function collectImages(cacheZh, cacheEn) {
     }
   } catch (e) { /* ignore */ }
   if (!items.length) return { ok: 0, failed: [] }
-  return downloadMany(items, 5)
+  return downloadMany(items, 5, function (done, total) {
+    reportSync(60 + Math.round((done / total) * 20), '下载图片 ' + done + '/' + total)
+  })
 }
 
 let syncing = false
@@ -200,13 +217,18 @@ async function syncDocs(payload) {
     })
     if (!items.length) return { ok: false, message: '没有可下载的文档清单' }
 
-    const dl = await downloadAll(items, 6)
+    reportSync(3, '准备下载清单…')
+    const dl = await downloadAll(items, 6, function (done, total) {
+      reportSync(3 + Math.round((done / total) * 57), '下载文档 ' + done + '/' + total)
+    })
     if (dl.ok === 0) {
       return { ok: false, message: '下载失败，请检查网络后重试' }
     }
     /* 文档引用到的图片也一起补齐 */
+    reportSync(61, '补齐文档图片…')
     const imgs = await collectImages(cacheZh, cacheEn)
 
+    reportSync(84, '重建搜索索引…')
     const args = [
       path.join(buildDir, 'build.mjs'),
       '--en-dir', cacheEn,
@@ -228,6 +250,7 @@ async function syncDocs(payload) {
     if (res.code !== 0) {
       return { ok: false, message: '索引重建失败：' + (res.err || res.out || '').slice(-300) }
     }
+    reportSync(98, '写入本地数据…')
     return {
       ok: true,
       dataUrl: pathToFileURL(path.join(outDir, path.sep)).href,

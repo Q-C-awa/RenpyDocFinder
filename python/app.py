@@ -41,6 +41,22 @@ USER_DIR = os.path.join(os.path.expanduser("~"), ".renpydoc")
 class Api:
     """暴露给页面 JS 的 API。"""
 
+    # 同步进度（页面每 0.5s 轮询一次 sync_progress）
+    _progress = {"running": False, "pct": 0, "stage": ""}
+
+    def _set_progress(self, pct, stage):
+        Api._progress = {
+            "running": True,
+            "pct": int(max(0, min(100, pct))),
+            "stage": str(stage),
+        }
+
+    def _end_progress(self):
+        Api._progress = {"running": False, "pct": 100, "stage": "完成"}
+
+    def sync_progress(self):
+        return dict(Api._progress)
+
     def _get_text(self, url, timeout=9):
         req = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -190,6 +206,10 @@ class Api:
 
         ok = 0
         failed = 0
+        done = 0
+        total = len(jobs)
+        self._set_progress(2, "正在下载文档…")
+
         def fetch(job):
             url, dest = job
             try:
@@ -204,12 +224,16 @@ class Api:
                     ok += 1
                 else:
                     failed += 1
+                done += 1
+                self._set_progress(2 + (done / total) * 58, "下载文档 %d/%d" % (done, total))
         if ok == 0:
             return {"ok": False, "message": "下载失败，请检查网络后重试"}
 
         # 文档引用到的图片也一起补齐
+        self._set_progress(62, "补齐文档图片…")
         img_ok, img_fail = self._collect_images(cache_zh, cache_en)
 
+        self._set_progress(84, "重建搜索索引…")
         cmd = [
             node,
             os.path.join(build_dir, "build.mjs"),
@@ -225,7 +249,9 @@ class Api:
             tail = (proc.stderr or proc.stdout or "")[-300:]
             return {"ok": False, "message": "索引重建失败：%s" % tail}
 
+        self._set_progress(98, "写入本地数据…")
         data_url = "file:///" + out_dir.replace(os.sep, "/") + "/"
+        self._end_progress()
         return {
             "ok": True,
             "dataUrl": data_url,
