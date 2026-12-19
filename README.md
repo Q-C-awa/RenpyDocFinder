@@ -1,6 +1,6 @@
 # RenPyDoc Finder
 
-Offline Material Design 3 browser and smart search for Ren'Py documentation:
+Offline Miuix (MIUI / HyperOS) styled browser and smart search for Ren'Py documentation:
 the original English docs plus the community Chinese translation.
 
 > 中文说明：[README.zh-CN.md](README.zh-CN.md)
@@ -11,7 +11,7 @@ the original English docs plus the community Chinese translation.
   and Chinese translation (103 pages).
 - Layout mirrors the official docs: grouped sidebar, content pane, section chip bar.
 - Fully offline: pages, images and the search index are pre-generated into `data/` (~8.7 MB).
-- Hand-written Material 3 CSS/JS, zero dependencies (no CDN, no web fonts);
+- Hand-written Miuix (MIUI / HyperOS) CSS/JS, zero dependencies (no CDN, no web fonts);
   opening `index.html` directly works.
 
 ## Sources and attribution
@@ -74,7 +74,7 @@ Downloads go to `docs_cache/` and never overwrite the original `renpy_en` / `ren
 ## Layout
 
     index.html          app shell
-    assets/             style.css (Material 3), app.js (UI + search), ico/ (window icon)
+    assets/             style.css (Miuix / MIUI style), app.js (UI + search), ico/ (window icon)
     data/               meta.js (sidebar structure, update sources) + zh/en chunks + manifest.json
     build/              core.js (parser), build.mjs, update_docs.mjs, update_docs.py
     electron/ python/ src-tauri/   optional desktop shells

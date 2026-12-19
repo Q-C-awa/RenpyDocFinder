@@ -43,7 +43,7 @@ html, body {
   background: var(--md-surface) !important;
 }
 .status-bar {
-  background: var(--md-surface-container) !important;
+  background: var(--md-surface) !important;
 }
 
 /* ============ 1) 侧边栏里的语言 / 主题 / 更新 ============ */
@@ -288,11 +288,11 @@ html, body {
   padding-top: var(--shell-top, 0px) !important;
   height: auto !important;
   min-height: calc(50px + var(--shell-top, 0px)) !important;
-  background: var(--md-surface-container) !important;
+  background: var(--md-surface) !important;
 }
 .status-bar {
   padding-bottom: calc(6px + var(--shell-bottom, 0px)) !important;
-  background: var(--md-surface-container) !important;
+  background: var(--md-surface) !important;
 }
 
 @media (max-width: 760px) {

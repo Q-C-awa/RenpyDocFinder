@@ -325,8 +325,8 @@ process.on('unhandledRejection', function (err) { reportFatal('unhandledRejectio
 
 function createWindow() {
   /* 窗口底色跟随系统深浅色，避免首帧出现白块或黑块 */
-  var bg = '#fef7ff'
-  try { bg = nativeTheme.shouldUseDarkColors ? '#141218' : '#fef7ff' } catch (e) { /* ignore */ }
+  var bg = '#f7f7f7'
+  try { bg = nativeTheme.shouldUseDarkColors ? '#000000' : '#f7f7f7' } catch (e) { /* ignore */ }
   const win = new BrowserWindow({
     width: 1280,
     height: 840,

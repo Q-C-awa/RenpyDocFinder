@@ -275,7 +275,7 @@ def main():
             width=1280,
             height=840,
             min_size=(960, 600),
-            background_color="#fef7ff",
+            background_color="#f7f7f7",
         )
     except TypeError:
         win = webview.create_window(

@@ -10,7 +10,9 @@ Ren'Py 文档的离线浏览与智能搜索工具：收录**英文原版文档**
 - 一个应用里放两套文档：英文原版（113 页，Ren'Py 8.5.2）与中文翻译（103 页）。
 - 布局照搬原版：左侧分组目录、右侧正文、正文上方章节快捷栏。
 - 完全离线：页面、图片、搜索索引都预生成在 `data/`（约 8.7 MB）。
-- 手写 Material Design 3 样式，零外部依赖（无 CDN、无在线字体），双击 `index.html` 即可用。
+- 界面按 Miuix（MIUI / HyperOS）设计语言重写：配色取 `miuix` 的 lightColorScheme / darkColorScheme，
+  圆角 16dp、胶囊 999dp、MiSans 字体栈、folmeSpring 风格的弹性动效；仍是手写 CSS、零外部依赖
+  （无 CDN、无在线字体），双击 `index.html` 即可用。
 
 ## 来源与致谢
 
@@ -68,7 +70,7 @@ GitHub raw）。都找不到时页面会显示一条提示说明缺哪个文件�
 ## 目录结构
 
     index.html          应用入口
-    assets/             style.css（Material 3）、app.js（界面 + 搜索）、ico/（窗口图标）
+    assets/             style.css（Miuix / MIUI 风格）、app.js（界面 + 搜索）、ico/（窗口图标）
     data/               meta.js（侧边目录结构、更新源）+ zh/en 分块 + manifest.json
     build/              core.js（解析器）、build.mjs、update_docs.mjs、update_docs.py
     electron/ python/ src-tauri/   可选的桌面外壳

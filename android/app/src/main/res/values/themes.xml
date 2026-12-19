@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Material 3 主题：颜色与电脑版 MD3 token 对齐 -->
+    <!-- Miuix / MIUI 风格主题：颜色与电脑版 assets/style.css 的 token 对齐 -->
     <style name="Base.Theme.RenpyDocFinder" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>
