@@ -16,7 +16,6 @@ activityCompose = "1.13.1"
 # Miuix 用到的 Compose Multiplatform 版本（miuix 0.9.5-rc06 依赖 CMP 1.13.0）
 compose = "1.13.0"
 miuix = "0.9.5-rc06"
-jsonLib = "20240303"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -33,7 +32,6 @@ androidx-compose-foundation = { group = "androidx.compose.foundation", name = "f
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose" }
 androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime", version.ref = "compose" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
-json-lib = { group = "org.json", name = "json", version.ref = "jsonLib" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

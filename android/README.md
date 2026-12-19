@@ -1,26 +1,54 @@
 # RenpyDoc Finder 手机版（Android）
 
-**纯原生界面**：Jetpack Compose + Miuix（MIUI / HyperOS 原生组件库），没有网页、没有 WebView 界面。
+整屏 WebView 直接跑电脑版的网页 UI：`index.html` + `assets/style.css` + `assets/app.js` + `data/`。
+外壳（加载页、崩溃对话框、主题与系统栏）用 **Jetpack Compose + Miuix**（MIUI / HyperOS 原生组件库）实现，
+所以手机版的原生部分和网页部分的视觉统一在 Miuix 设计语言上。
 
-- `MainActivity.kt`：Miuix `Scaffold` + `TopAppBar` + `BasicComponent` 列表 + `OverlayDialog` 对话框
-  （首页 / 搜索 / 文档页 / 设置与更新 / 侧边目录抽屉）
-- `AppState.kt`：界面状态与数据操作（读索引、搜索、开页、更新进度）
-- `SearchEngine.kt`：电脑版 `assets/app.js` 搜索算法的 Kotlin 移植（词条 + 正文分节，模糊匹配）
-- `HtmlBlocks.kt`：把文档 HTML 切成块（标题 / 段落 / 代码 / 列表 / 表格 / 提示框 / 图片）并用原生组件渲染
-- `DocData.kt` / `DocStore.kt`：数据读取（私有目录优先，回退 APK 内置）与私有目录读写
-- `UpdateHost.kt` + `assets/update.html` + `assets/update-build.js`：应用内更新（见下）
-- `AppIcons.kt`：自带的矢量图标（不引额外图标库）
+- `MainActivity.kt`：Compose + Miuix 界面层（`MiuixTheme` + `InfiniteProgressIndicator` 加载页、
+  `OverlayDialog` 崩溃对话框、深浅色跟随网页主题）
+- `WebShell.kt`：WebView 外壳（资源提供、手机适配注入、系统栏尺寸换算、JS Bridge、崩溃日志）
 
-## 数据与更新
+## 目录与数据流
 
-文档数据和电脑版是**同一套** `data/*.js`（meta + 索引分块 + 正文分块）：
+```
+APK assets/web/            电脑版网页与文档（构建时由 syncWebAssets 拷入）
+        web/index.html     页面（Kotlin 侧注入 mobile.css / mobile-boot.js / mobile.js / mobile-update.js）
+        web/assets/…       style.css、app.js、图标
+        web/data/…         文档数据（meta.js + *.chunk.N.js + *.pages.N.js）
+        web/core.js        文档解析与索引构建核心（build/core.js）
 
-1. 首次启动 `DocStore.ensureBundled()` 把 APK 内置的文档与图片释放到 `files/docs/current/`；
-2. `DocData` 读数据时先看私有目录、再看 APK 内置 —— 所以应用内更新过的文档优先；
-3. 应用内更新：`UpdateHost` 起一个 1×1 全透明的隐藏 WebView，跑 `update.html` 里的
-   `update-build.js`（下载 Gitee 中文 RST + renpy.org 英文 HTML → 用 `core.js` 解析重建
-   → 通过 Bridge 写进私有目录 → 整体替换）——界面全原生，WebView 只当“解析引擎”，用户看不到；
-4. 更新完成后原生层清缓存重新载入数据。
+App 私有目录 files/docs/current/   ← 实际加载的文档（首次启动从 assets 释放）
+                files/docs/staging/   ← 应用内更新时的临时目录，写完整体替换 current
+                files/docs/extract-tmp/ ← 释放内置文档时的临时目录
+```
+
+关键点：**文档不再只存在于 APK 里**。
+
+1. 启动时 `DocStore.ensureBundled()` 把 `assets/web/data` 下的文档与 `assets/web/assets/docimg` 下的图片
+   释放到 `files/docs/current/`（已存在就跳过；换了新 APK 且用户没在应用内更新过时自动刷新一次）。
+2. WebView 的 `/web/data/xxx.js`、`/web/assets/docimg/...` 请求由 `webHandler` 优先从私有目录返回，
+   没有才回退到 APK 内置资源——所以更新文档不需要重新打包 APK。
+3. 应用内更新（`mobile-update.js`）：下载最新中英文文档源 → 用 `core.js` 现场重建索引 →
+   经 Bridge 写入 `staging/` → 整体替换 `current/` → 刷新页面即生效。
+
+## 外壳提供的接口（`window.renpyDocUpdate`）
+
+| 方法 | 说明 |
+| --- | --- |
+| `check()` | 更新检测（Gitee 最近提交 + renpy.org 版本号），由 `UpdateChecker` 完成 |
+| `syncDocs(payload)` | 文档更新：`mobile-update.js` 覆盖为页面内实现（下载 → 重建 → 写私有目录） |
+| `openExternal(url)` | 用系统浏览器打开外链 |
+| `onProgress` | 进度回调走 `window.__rpdProgress(pct, 文字)`，供对话框进度条消费 |
+
+Bridge（`Android.`）暴露给网页的还有：`docsInfo()`、`beginUpdate()`、`writeDocFile()`、`commitUpdate()`、
+`abortUpdate()`、`resetDocs()`、`fetchText(token,url)`（原生发请求，绕开跨域）。
+
+## 手机适配（全部在 assets 里，不动电脑版代码）
+
+- `mobile-boot.js`：默认浅色主题、`window.renpyDocUpdate` 桥接
+- `mobile.css`：系统栏内边距、顶栏 TOC、无毛玻璃、触摸反馈、代码复制按钮尺寸
+- `mobile.js`：侧边栏收纳语言/主题/更新入口、全屏水波纹、TOC 固定到顶栏
+- `mobile-update.js`：文档更新引擎（下载源文档、调用 core.js 重建、写入私有目录）
 
 ## 构建
 
@@ -37,14 +65,14 @@ gradlew.bat assembleRelease
 | --- | --- | --- |
 | Gradle | 9.4.0 | wrapper 指向官方 9.4.0（国内慢的话可换腾讯云镜像） |
 | AGP | 9.1.1 | androidx.compose 1.13 / core 1.20 硬性要求 AGP ≥ 9.1 |
-| Kotlin | 2.5.0 | AGP 9 内建 Kotlin 自带 2.2.10 读不了 Miuix（2.5 元数据）；根项目把 KGP 2.5.0 放进 classpath（`apply false`），app 模块不再显式应用 `org.jetbrains.kotlin.android` |
+| Kotlin | 2.5.0 | AGP 9 内建 Kotlin 自带 2.2.10 读不了 Miuix（2.5 元数据）；根项目把 KGP 2.5.0 放进 classpath（`apply false`），AGP 内建 Kotlin 会用它，app 模块不再显式应用 `org.jetbrains.kotlin.android` |
 | compileSdk / targetSdk | 37 | SDK 平台装成 `android-37.0`，AGP 8/9 按 `android-37` 找，本机加了目录联接 |
 | Compose | 1.13.0 | 由 Miuix 传递引入（`org.jetbrains.compose.*`） |
 | Miuix | 0.9.5-rc06 | `top.yukonga.miuix.kmp:miuix-ui` |
 | Java | 17 | `compileOptions` 17，JDK 用 Android Studio 自带 jbr（21） |
 
-`app/build.gradle.kts` 里的 `syncWebAssets` / `syncBrandIcon` 会在构建前把电脑版的文档数据（data 下的 js）、
-文档图片、解析核心 `core.js` 与启动图标复制进 APK。
+`app/build.gradle.kts` 里的 `syncWebAssets` / `syncBrandIcon` 会在构建前把电脑版的网页、文档数据、
+构建核心与图标复制进 APK。
 
 ## 备注
 
@@ -71,4 +99,4 @@ gradlew.bat assembleRelease
 
 **首页空白**：私有目录与 APK 内置文档都缺失，通常是 `data/` 没生成就构建（`syncWebAssets` 拷不到数据）。
 
-**想回到 APK 自带文档**：设置里点「恢复 APK 内置文档」（内部调 `DocStore.resetToBundled()`）。
+**想回到 APK 自带文档**：页面里调用 `window.RPDDocs.reset()`（或 `window.renpyDocUpdate.resetDocs()`）。
