@@ -21,25 +21,21 @@ val syncBrandIcon = tasks.register<Copy>("syncBrandIcon") {
 }
 
 /* ---------------------------------------------------------------
- * 手机版直接跑电脑版的网页 UI：构建时把 index.html / assets / data
- * 复制进 APK 的 assets/web，Android 侧只做一层外壳。
+ * 手机版是纯原生的 Compose + Miuix 界面：只需要电脑版的文档数据（data 目录下的 js）、
+ * 文档图片和 build/core.js（应用内更新时用它重建索引），全部复制进 APK 的 assets/web。
  * --------------------------------------------------------------- */
 val webAssetsDir = layout.buildDirectory.dir("generated/web-assets")
 
 val syncWebAssets = tasks.register<Copy>("syncWebAssets") {
-    description = "把电脑版网页 UI 与文档数据复制进 Android assets/web"
-    from(rootProject.file("../index.html")) { into("web") }
-    from(rootProject.file("../assets")) {
-        into("web/assets")
-        include("style.css", "app.js")
-    }
-    from(rootProject.file("../assets/ico")) { into("web/assets/ico") }
-    from(rootProject.file("../assets/docimg")) { into("web/assets/docimg") }
+    description = "把电脑版的文档数据与图片复制进 Android assets/web（原生界面只读数据，不再有网页）"
+    /* 文档数据：和电脑版同一套（meta + 索引分块 + 正文分块） */
     from(rootProject.file("../data")) {
         into("web/data")
         include("*.js")
     }
-    /* 文档解析/构建核心：手机版应用内更新时在 WebView 里直接用它重建索引 */
+    /* 文档图片：原生正文渲染时按 assets/docimg/xxx 读取 */
+    from(rootProject.file("../assets/docimg")) { into("web/assets/docimg") }
+    /* 文档解析/构建核心：应用内更新时用它在隐藏 WebView 里重建索引 */
     from(rootProject.file("../build/core.js")) { into("web") }
     into(webAssetsDir)
 }
@@ -52,8 +48,8 @@ android {
         applicationId = "com.qc.renpydocfinder"
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,7 +68,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
-        viewBinding = true
+        viewBinding = false
         compose = true
     }
 
