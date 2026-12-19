@@ -48,8 +48,8 @@ android {
         applicationId = "com.qc.renpydocfinder"
         minSdk = 30
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.androidx.compose.runtime)
     implementation(libs.miuix.ui)
     testImplementation(libs.junit)
+    testImplementation(libs.json.lib)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

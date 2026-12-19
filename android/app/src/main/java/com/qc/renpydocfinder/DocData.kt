@@ -225,57 +225,8 @@ class DocData(private val ctx: Context) {
         return pageHtmlCache[key]
     }
 
-    /* ---------------- JS 文本解析工具 ---------------- */
+    /* ---------------- JS 文本解析工具（实现在 JsParse） ---------------- */
 
-    /** window.RPD_META = JSON.parse("…"); → 里面的 JSON 字符串 */
-    private fun jsonParseArg(text: String): String? {
-        val start = text.indexOf("JSON.parse(")
-        if (start < 0) return null
-        var body = text.substring(start + "JSON.parse(".length).trim()
-        if (body.endsWith(");")) body = body.substring(0, body.length - 2).trim()
-        if (body.endsWith(")")) body = body.substring(0, body.length - 1).trim()
-        if (body.startsWith("\"")) body = body.substring(1)
-        if (body.endsWith("\"")) body = body.substring(0, body.length - 1)
-        return body.replace("\\\"", "\"")
-    }
-
-    /** 从 push([ … ]) 里抠出所有顶层 JSON 数组文本 */
-    private fun jsonArrays(text: String): List<String> {
-        val out = ArrayList<String>()
-        var from = 0
-        while (true) {
-            val p = text.indexOf("push(", from)
-            if (p < 0) break
-            var i = p + 5
-            while (i < text.length && text[i] != '[') i++
-            if (i >= text.length) break
-            var depth = 0
-            var inStr = false
-            var esc = false
-            var end = -1
-            var j = i
-            while (j < text.length) {
-                val c = text[j]
-                if (inStr) {
-                    if (esc) esc = false
-                    else if (c == '\\') esc = true
-                    else if (c == '"') inStr = false
-                } else {
-                    when (c) {
-                        '"' -> inStr = true
-                        '[', '{' -> depth++
-                        ']', '}' -> {
-                            depth--
-                            if (depth == 0) { end = j; break }
-                        }
-                    }
-                }
-                j++
-            }
-            if (end < 0) break
-            out.add(text.substring(i, end + 1))
-            from = end + 1
-        }
-        return out
-    }
+    private fun jsonParseArg(text: String): String? = JsParse.jsonParseArg(text)
+    private fun jsonArrays(text: String): List<String> = JsParse.jsonArrays(text)
 }

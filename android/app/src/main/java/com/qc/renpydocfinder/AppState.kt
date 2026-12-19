@@ -14,8 +14,9 @@ class AppState(private val ctx: Context) {
         private set
     var pages by mutableStateOf<List<DocPage>>(emptyList())
         private set
-    var engine by mutableStateOf<SearchEngine?>(null)
-        private set
+    /** 搜索索引：首次搜索时再建，避免启动时构建太重 */
+    private var engine: SearchEngine? = null
+    private var engineLang: String = ""
 
     var lang by mutableStateOf("zh")
         private set
@@ -27,6 +28,9 @@ class AppState(private val ctx: Context) {
     var stage by mutableStateOf("正在载入文档…")
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+    /** 诊断信息（首页显示一行，方便定位“文档不见了”这类问题） */
+    var diag by mutableStateOf("")
         private set
 
     var query by mutableStateOf("")
@@ -58,7 +62,7 @@ class AppState(private val ctx: Context) {
     var updateRunning by mutableStateOf(false)
         private set
 
-    private val langCache = HashMap<String, Pair<List<DocPage>, SearchEngine>>()
+    private val langCache = HashMap<String, Pair<List<DocPage>, List<Block>>>()
 
     suspend fun start() {
         val p = RenPyDocApp.prefs
@@ -68,7 +72,25 @@ class AppState(private val ctx: Context) {
             Prefs.THEME_LIGHT -> false
             else -> isSystemDark()
         }
-        loadLanguage(lang, first = true)
+        /* 1) 先把 APK 内置文档释放到私有目录（失败也不影响读 APK 内置） */
+        loading = true
+        stage = "正在准备文档…"
+        val bundledOk = withContext(Dispatchers.IO) {
+            try {
+                RenPyDocApp.store.ensureBundled(bundleStamp = versionStamp().toString())
+            } catch (e: Throwable) {
+                false
+            }
+        }
+        /* 2) 再读索引 */
+        loadLanguage(lang, first = true, bundled = bundledOk)
+    }
+
+    private fun versionStamp(): Long = try {
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+    } catch (e: Throwable) {
+        0L
     }
 
     private fun isSystemDark(): Boolean {
@@ -92,7 +114,7 @@ class AppState(private val ctx: Context) {
         query = ""
     }
 
-    suspend fun loadLanguage(target: String, first: Boolean = false) {
+    suspend fun loadLanguage(target: String, first: Boolean = false, bundled: Boolean = true) {
         if (first) {
             loading = true
             stage = "正在读取文档索引…"
@@ -100,10 +122,7 @@ class AppState(private val ctx: Context) {
         val cached = langCache[target]
         if (cached != null) {
             pages = cached.first
-            engine = cached.second
-            homeBlocks = withContext(Dispatchers.Default) {
-                HtmlBlocks.parse(RenPyDocApp.data.pageHtml(target, "index") ?: "")
-            }
+            homeBlocks = cached.second
             loading = false
             error = null
             return
@@ -112,20 +131,51 @@ class AppState(private val ctx: Context) {
             val loaded = withContext(Dispatchers.Default) {
                 val m = RenPyDocApp.data.loadMeta()
                 val list = RenPyDocApp.data.loadPages(target)
-                val eng = SearchEngine(list)
                 val home = HtmlBlocks.parse(RenPyDocApp.data.pageHtml(target, "index") ?: "")
-                arrayListOf<Any>(m ?: Any(), list, eng, home)
+                Triple(m, list, home)
             }
-            meta = loaded[0] as? DocData.Meta
-            pages = @Suppress("UNCHECKED_CAST") (loaded[1] as List<DocPage>)
-            engine = loaded[2] as SearchEngine
-            homeBlocks = @Suppress("UNCHECKED_CAST") (loaded[3] as List<Block>)
-            langCache[target] = pages to engine!!
-            error = if (pages.isEmpty()) "没有找到文档数据（assets/web/data 缺失？）" else null
-        } catch (e: Exception) {
-            error = e.message ?: "读取文档失败"
+            meta = loaded.first
+            pages = loaded.second
+            homeBlocks = loaded.third
+            engine = null
+            engineLang = ""
+            langCache[target] = pages to homeBlocks
+            error = if (pages.isEmpty()) "没有读到文档数据" else null
+            diag = buildDiag(bundled)
+        } catch (e: Throwable) {
+            error = (e.message ?: e.toString()).take(300)
+            diag = "读取失败：" + (e.message ?: e.toString()).take(200)
         }
         loading = false
+    }
+
+    private fun buildDiag(bundled: Boolean): String {
+        val m = meta
+        val sb = StringBuilder()
+        sb.append("meta=").append(if (m == null) "无" else "有")
+        sb.append(" · 索引层 ").append(pages.size).append(" 页")
+        sb.append(" · 首页块 ").append(homeBlocks.size)
+        sb.append(" · 目录 ").append(m?.nav(lang)?.size ?: 0).append(" 组")
+        sb.append(" · 释放内置=").append(if (bundled) "成功" else "跳过/失败")
+        sb.append(" · 来源=").append(if (m?.fromPrivate == true) "私有目录" else "APK 内置")
+        return sb.toString()
+    }
+
+    /** 首次搜索时构建索引（耗时主要在这里，所以不放进启动流程） */
+    private suspend fun ensureEngine(): SearchEngine? {
+        if (engineLang == lang && engine != null) return engine
+        if (pages.isEmpty()) return null
+        val list = pages
+        val built = withContext(Dispatchers.Default) {
+            try {
+                SearchEngine(list)
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        engine = built
+        engineLang = lang
+        return built
     }
 
     suspend fun runSearch(text: String) {
@@ -137,10 +187,10 @@ class AppState(private val ctx: Context) {
             return
         }
         searching = true
-        val eng = engine
+        val eng = ensureEngine()
         if (eng == null) {
             searching = false
-            toast = "文档索引还没准备好"
+            toast = if (pages.isEmpty()) "文档数据还没读到" else "搜索索引建不起来"
             return
         }
         val res = withContext(Dispatchers.Default) {
@@ -159,7 +209,7 @@ class AppState(private val ctx: Context) {
     }
 
     suspend fun openPage(slug: String) {
-        val page = engine?.pageOf(slug) ?: pages.firstOrNull { it.slug == slug }
+        val page = pages.firstOrNull { it.slug == slug } ?: engine?.pageOf(slug)
         if (page == null) {
             toast = "找不到页面：" + slug
             return
@@ -167,8 +217,14 @@ class AppState(private val ctx: Context) {
         current = page
         pageLoading = true
         currentBlocks = emptyList()
-        val html = withContext(Dispatchers.Default) { RenPyDocApp.data.pageHtml(lang, slug) ?: "" }
-        currentBlocks = withContext(Dispatchers.Default) { HtmlBlocks.parse(html) }
+        try {
+            currentBlocks = withContext(Dispatchers.Default) {
+                HtmlBlocks.parse(RenPyDocApp.data.pageHtml(lang, slug) ?: "")
+            }
+            if (currentBlocks.isEmpty()) toast = "这一页没有正文数据：" + slug
+        } catch (e: Throwable) {
+            toast = "正文解析失败：" + (e.message ?: e.toString()).take(120)
+        }
         pageLoading = false
     }
 
@@ -178,18 +234,20 @@ class AppState(private val ctx: Context) {
     }
 
     fun titleOf(slug: String): String {
-        val p = engine?.pageOf(slug) ?: pages.firstOrNull { it.slug == slug }
+        val p = pages.firstOrNull { it.slug == slug }
         if (p != null && p.title.isNotBlank()) return p.title
         val nav = meta?.nav(lang) ?: emptyList()
         for (g in nav) for (it in g.items) if (it.slug == slug) return it.title
         return slug
     }
 
+    fun hasPage(slug: String): Boolean = pages.any { it.slug == slug }
+
     fun dataSourceLabel(): String =
         if (meta?.fromPrivate == true) "App 私有目录（应用内更新）" else "APK 内置文档"
 
     fun docInfoLine(): String {
-        val m = meta ?: return ""
+        val m = meta ?: return "文档数据未读到"
         val zh = if (m.zhPages > 0) "中文 " + m.zhPages + " 页" else "中文 —"
         val en = if (m.enPages > 0) "英文 " + m.enPages + " 页 · v" + m.enVersion else "英文 —"
         return zh + " · " + en
@@ -217,13 +275,15 @@ class AppState(private val ctx: Context) {
 
     suspend fun finishUpdate() {
         langCache.clear()
+        engine = null
+        engineLang = ""
         updateBusy = false
         updateRunning = false
         meta = null
         loadLanguage(lang, first = true)
     }
 
-    /** 更新时下载的清单：取 meta 里中英文导航的全部 slug（与电脑版更新的做法一致） */
+    /** 更新时下载的清单：中英文导航里的全部 slug */
     fun syncPayload(): String {
         val m = meta
         val zh = ArrayList<String>()

@@ -171,6 +171,7 @@ private fun AppScreen(app: AppState) {
         containerColor = colors.surface,
         topBar = {
             TopAppBar(
+                expandable = false,
                 title = when (screen) {
                     Screen.Home -> "Ren'Py 文档查询"
                     Screen.Search -> "搜索"
@@ -408,6 +409,14 @@ private fun HomePane(
                     fontSize = 13.sp,
                     color = colors.onSurfaceVariantSummary,
                 )
+                if (app.diag.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = app.diag,
+                        fontSize = 11.sp,
+                        color = colors.onSurfaceVariantActions,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = onSearch, modifier = Modifier.weight(1f)) {
@@ -474,7 +483,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.docNav(
                     titleColor = top.yukonga.miuix.kmp.basic.BasicComponentDefaults.titleColor(
                         color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     ),
-                    summary = if (app.engine?.pageOf(item.slug) == null) "暂无本语言版本（点开看另一语言）" else null,
+                    summary = if (!app.hasPage(item.slug)) "暂无本语言版本" else null,
                     endActions = { Icon(imageVector = AppIcons.ChevronRight, contentDescription = null) },
                     onClick = { onOpenSlug(item.slug) },
                 )
