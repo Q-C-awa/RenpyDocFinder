@@ -1,7 +1,12 @@
 # RenpyDoc Finder 手机版（Android）
 
 整屏 WebView 直接跑电脑版的网页 UI：`index.html` + `assets/style.css` + `assets/app.js` + `data/`。
-Android 侧只做外壳——提供资源、注入手机适配、处理系统栏与返回键、提供文档更新通道。
+外壳（加载页、崩溃对话框、主题与系统栏）用 **Jetpack Compose + Miuix**（MIUI / HyperOS 原生组件库）实现，
+所以手机版的原生部分和网页部分的视觉统一在 Miuix 设计语言上。
+
+- `MainActivity.kt`：Compose + Miuix 界面层（`MiuixTheme` + `InfiniteProgressIndicator` 加载页、
+  `OverlayDialog` 崩溃对话框、深浅色跟随网页主题）
+- `WebShell.kt`：WebView 外壳（资源提供、手机适配注入、系统栏尺寸换算、JS Bridge、崩溃日志）
 
 ## 目录与数据流
 
@@ -54,6 +59,18 @@ gradlew.bat assembleDebug
 gradlew.bat assembleRelease
 ```
 
+工具链（为了用 Miuix 0.9.5-rc06 必须升到这里）：
+
+| 组件 | 版本 | 说明 |
+| --- | --- | --- |
+| Gradle | 9.4.0 | wrapper 指向官方 9.4.0（国内慢的话可换腾讯云镜像） |
+| AGP | 9.1.1 | androidx.compose 1.13 / core 1.20 硬性要求 AGP ≥ 9.1 |
+| Kotlin | 2.5.0 | AGP 9 内建 Kotlin 自带 2.2.10 读不了 Miuix（2.5 元数据）；根项目把 KGP 2.5.0 放进 classpath（`apply false`），AGP 内建 Kotlin 会用它，app 模块不再显式应用 `org.jetbrains.kotlin.android` |
+| compileSdk / targetSdk | 37 | SDK 平台装成 `android-37.0`，AGP 8/9 按 `android-37` 找，本机加了目录联接 |
+| Compose | 1.13.0 | 由 Miuix 传递引入（`org.jetbrains.compose.*`） |
+| Miuix | 0.9.5-rc06 | `top.yukonga.miuix.kmp:miuix-ui` |
+| Java | 17 | `compileOptions` 17，JDK 用 Android Studio 自带 jbr（21） |
+
 `app/build.gradle.kts` 里的 `syncWebAssets` / `syncBrandIcon` 会在构建前把电脑版的网页、文档数据、
 构建核心与图标复制进 APK。
 
@@ -66,11 +83,19 @@ gradlew.bat assembleRelease
 
 ## 常见问题
 
-**AAR metadata 校验失败**（androidx.core 1.19+ 要求 compileSdk 37 / AGP 9.1）
-：本工程是 AGP 8.13.2 + compileSdk 36，`gradle/libs.versions.toml` 里 coreKtx 锁 1.13.1，
-material 锁 1.11.0（1.13+ 引入 `<macro>` 资源，AGP 8.13.2 的 aapt2 不支持，会报
-"Can not extract resource from ParsedResource"），并在 `app/build.gradle.kts` 用
-`resolutionStrategy.force` 锁死。以后整体升到 AGP 9.1+ / compileSdk 37 再一起调高。
+**AAR metadata 校验失败**（"requires Android Gradle plugin 9.1.0 or higher"）
+：Compose 1.13 / core 1.20 要求 AGP ≥ 9.1，本工程已升到 AGP 9.1.1 + Gradle 9.4.0 + Kotlin 2.5.0 + compileSdk 37。
+不要再回退 AGP 8.x，否则 Miuix 依赖会直接报这个错。
+
+**Platform 找不到（Failed to find target with hash string 'android-37'）**
+：新版 SDK 把平台装成 `platforms/android-37.0`，而 AGP 按 `android-37` 查找。
+在 SDK 的 platforms 目录建一个联接即可：
+`mklink /J android-37 android-37.0`（或把 android-37.0 复制成 android-37）。
+
+**Kotlin 元数据不兼容（binary version of its metadata is 2.5.0）**
+：说明内建 Kotlin 用了 AGP 自带的 2.2.10。检查根 `build.gradle.kts` 里
+`alias(libs.plugins.kotlin.android) apply false` 是否还在（KGP 2.5.0 必须在 classpath 上），
+以及 app 模块是否**没有**显式应用 `org.jetbrains.kotlin.android`。
 
 **首页空白**：私有目录与 APK 内置文档都缺失，通常是 `data/` 没生成就构建（`syncWebAssets` 拷不到数据）。
 

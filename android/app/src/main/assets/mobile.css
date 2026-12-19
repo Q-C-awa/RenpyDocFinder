@@ -173,9 +173,9 @@ html, body {
   position: relative;
   overflow: hidden;
 }
-/* 按钮自身的局部水波 */
+/* 按钮自身的局部水波（Miuix 风格的克制按压反馈） */
 .ripple-ink {
-  opacity: .18;
+  opacity: .14;
 }
 
 /* ============ 3.9) 全屏水波纹 ============
@@ -195,10 +195,10 @@ html, body {
   opacity: 0;
   /* 主色 → 第三色的渐层，很淡的一层光晕，只做提示不压内容 */
   background: radial-gradient(circle,
-    color-mix(in srgb, var(--md-primary) 34%, transparent) 0%,
-    color-mix(in srgb, var(--md-primary) 24%, transparent) 34%,
-    color-mix(in srgb, var(--md-tertiary) 16%, transparent) 56%,
-    color-mix(in srgb, var(--md-primary) 8%, transparent) 68%,
+    color-mix(in srgb, var(--md-primary) 26%, transparent) 0%,
+    color-mix(in srgb, var(--md-primary) 18%, transparent) 34%,
+    color-mix(in srgb, var(--md-tertiary) 12%, transparent) 56%,
+    color-mix(in srgb, var(--md-primary) 6%, transparent) 68%,
     transparent 76%);
   animation: full-ripple 700ms cubic-bezier(.22, 1, .36, 1) forwards;
   will-change: transform, opacity;
@@ -214,8 +214,8 @@ html, body {
 }
 @keyframes full-ripple {
   0%   { transform: scale(0);    opacity: 0; }
-  12%  { transform: scale(.2);   opacity: .62; }
-  60%  { opacity: .38; }
+  12%  { transform: scale(.2);   opacity: .52; }
+  60%  { opacity: .30; }
   100% { transform: scale(1);    opacity: 0; }
 }
 /* 系统「移除动画」时不要这一层 */

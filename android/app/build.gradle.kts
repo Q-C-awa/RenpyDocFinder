@@ -1,6 +1,8 @@
 plugins {
+    /* AGP 9 自带 Kotlin 支持，不再显式应用 org.jetbrains.kotlin.android；
+       KGP 2.5.0 由根项目放到 classpath，AGP 内建 Kotlin 会用它（Miuix 需要 Kotlin 2.5 元数据） */
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 /* ---------------------------------------------------------------
@@ -44,14 +46,14 @@ val syncWebAssets = tasks.register<Copy>("syncWebAssets") {
 
 android {
     namespace = "com.qc.renpydocfinder"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.qc.renpydocfinder"
         minSdk = 30
-        targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        targetSdk = 37
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -66,19 +68,18 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = "11"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         viewBinding = true
+        compose = true
     }
 
     sourceSets.getByName("main") {
-        res.srcDir(brandResDir.get().asFile)
-        assets.srcDir(webAssetsDir.get().asFile)
+        /* AGP 9：srcDir 已废弃，改用 directories 集合 */
+        res.directories.add(brandResDir.get().asFile.absolutePath)
+        assets.directories.add(webAssetsDir.get().asFile.absolutePath)
     }
 }
 
@@ -88,15 +89,6 @@ tasks.matching {
     it.name.startsWith("merge") && (it.name.endsWith("Resources") || it.name.endsWith("Assets"))
 }.configureEach { dependsOn(syncBrandIcon, syncWebAssets) }
 
-configurations.all {
-    resolutionStrategy {
-        // Android Studio 模板带的 androidx.core 版本较高（1.19+ 要求 compileSdk 37 / AGP 9.1）。
-        // 本工程是 compileSdk 36 + AGP 8.13.2，这里统一锁到兼容版本，
-        // 并防止被 appcompat / material 等间接提升回去再次触发 AAR metadata 校验失败。
-        force("androidx.core:core:1.13.1", "androidx.core:core-ktx:1.13.1")
-    }
-}
-
 dependencies {
 
     implementation(libs.androidx.core.ktx)
@@ -105,6 +97,13 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.drawerlayout)
     implementation(libs.androidx.webkit)
+    /* Compose + Miuix（MIUI / HyperOS 原生组件库）：用来做手机外壳的原生部分
+       （启动加载、崩溃对话框、主题与系统栏配色），网页正文仍由 WebView 承载 */
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.miuix.ui)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
