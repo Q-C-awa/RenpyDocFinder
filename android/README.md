@@ -1,39 +1,12 @@
 # RenpyDoc Finder 手机版（Android）
 
-WebView 跑电脑版的网页 UI：`index.html` + `assets/style.css` + `assets/app.js` + `data/`，
-**外壳用 Jetpack Compose + Miuix**（MIUI / HyperOS 原生组件库）实现，界面按组件逐个从网页搬到原生。
+整屏 WebView 直接跑电脑版的网页 UI：`index.html` + `assets/style.css` + `assets/app.js` + `data/`。
+外壳（加载页、崩溃对话框、主题与系统栏）用 **Jetpack Compose + Miuix**（MIUI / HyperOS 原生组件库）实现，
+所以手机版的原生部分和网页部分的视觉统一在 Miuix 设计语言上。
 
-- `MainActivity.kt`：Compose + Miuix 界面层
-  - `SmallTopAppBar`：顶栏（目录 / 标题 / 语言 / 主题 / 检查更新）
-  - `TextField` + `SearchClearButton`：搜索框，输入直接驱动网页搜索（网页那边自带 60ms 防抖）
-  - `InfiniteProgressIndicator` 加载页、`OverlayDialog` 崩溃对话框
-  - 深浅色跟随网页主题（网页换主题 → `Android.shellTheme` → `MiuixTheme`）
+- `MainActivity.kt`：Compose + Miuix 界面层（`MiuixTheme` + `InfiniteProgressIndicator` 加载页、
+  `OverlayDialog` 崩溃对话框、深浅色跟随网页主题）
 - `WebShell.kt`：WebView 外壳（资源提供、手机适配注入、系统栏尺寸换算、JS Bridge、崩溃日志）
-
-### 已经换成原生 Miuix 的组件（按顺序逐个来）
-
-| 顺序 | 组件 | 原生实现 | 网页侧处理 |
-| --- | --- | --- | --- |
-| 1 | 顶栏（目录 / 标题 / 语言 / 主题 / 更新） | `SmallTopAppBar` + `IconButton` | `mobile.css` 第 6 节隐藏网页顶栏，只留章节芯片条（`#pageToc`）；侧边栏里的同名入口一并隐藏，避免两套控件 |
-| 2 | 搜索框 | `TextField` + `SearchClearButton` | 原生输入经 `window.RPDShell.setQuery()` 写进网页的 `#searchInput` 并派发 `input` 事件 |
-| 3 | 加载页 / 崩溃对话框（原本就是原生） | `InfiniteProgressIndicator` / `OverlayDialog` | — |
-
-还没搬的：侧边栏目录、搜索结果列表、文档正文，仍然是网页 UI。
-
-### 原生组件怎么驱动网页（`window.RPDShell`，见 `assets/mobile.js`）
-
-| 方法 | 作用 |
-| --- | --- |
-| `setQuery(text)` | 原生搜索框输入 → 网页搜索结果 |
-| `submitQuery()` | 原生键盘的回车/搜索键 → 打开选中结果 |
-| `openMenu()` | 顶栏「目录」→ 打开网页侧边栏 |
-| `toggleLang()` | 切中文 / EN |
-| `toggleTheme()` | 切深浅色 |
-| `checkUpdate()` | 检查文档更新 |
-| `home()` | 回到首页 |
-
-这些接口点的是电脑版 `app.js` 本来就绑好的那些按钮，所以逻辑、状态、离线数据全都不变。
-「原文」按钮（`#topSource`）在原生模式下由 `mobile.js` 搬进文档页头，没打开文档时自动隐藏。
 
 ## 目录与数据流
 

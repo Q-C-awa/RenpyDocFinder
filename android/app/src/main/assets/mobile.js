@@ -59,17 +59,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  /* 「原文」按钮：原生顶栏模式下从顶栏搬到文档页头
-     （顶栏交给原生 Miuix 之后，它是"当前页面"的动作，放页头不会和顶栏抢位置） */
-  function relocateSource() {
-    if (!document.documentElement.classList.contains('native-topbar')) return true
-    var btn = document.getElementById('topSource')
-    var head = document.querySelector('.view-page .page-head')
-    if (!btn || !head) return false
-    if (btn.parentNode !== head) head.appendChild(btn)
-    return true
-  }
-
   /* 全屏水波纹：只在品牌按钮上生效，从手指位置扩散出一圈直到铺满整屏。
      其它按钮（图标按钮 / 列表项 / 结果卡 / 标签 / 目录项等）只用按钮自身的局部水波，
      否则点哪儿都刷一层全屏，太吵。想让别的按钮也有，把选择器加进 SELECTOR 即可。 */
@@ -103,48 +92,8 @@
     }, { passive: true })
   }
 
-  /* ===== 原生外壳接口（Android 原生 Miuix 顶栏 / 搜索框调用） =====
-     原生模式下网页自己的顶栏是隐藏的，这里调的仍是电脑版 app.js 绑好的那些按钮，
-     所以搜索、语言、主题、更新检测的逻辑完全不变，只有外壳换成了原生组件。 */
-  function clickSel(sel) {
-    var el = document.querySelector(sel)
-    if (el) { try { el.click() } catch (e) { /* ignore */ } }
-  }
-
-  window.RPDShell = {
-    /* 原生搜索框输入 → 网页搜索结果（等价于在网页搜索框里敲字） */
-    setQuery: function (text) {
-      var input = document.getElementById('searchInput')
-      if (!input) return
-      input.value = text == null ? '' : String(text)
-      try { input.dispatchEvent(new Event('input', { bubbles: true })) } catch (e) { /* ignore */ }
-    },
-    /* 原生键盘的回车/搜索键 → 打开当前选中的结果 */
-    submitQuery: function () {
-      var input = document.getElementById('searchInput')
-      if (!input) return
-      try {
-        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      } catch (e) { /* ignore */ }
-    },
-    /* 顶栏左侧「目录」→ 打开网页侧边栏 */
-    openMenu: function () { clickSel('#btnMenu') },
-    /* 语言：点当前没被选中的那个（中文 / EN） */
-    toggleLang: function () {
-      var seg = document.getElementById('langSeg')
-      if (!seg) return
-      var btn = seg.querySelector('button:not(.active)')
-      if (btn) { try { btn.click() } catch (e) { /* ignore */ } }
-    },
-    toggleTheme: function () { clickSel('#btnTheme') },
-    checkUpdate: function () { clickSel('#btnUpdate') },
-    /* 回到首页（原网页顶栏的品牌按钮） */
-    home: function () { clickSel('#brand') }
-  }
-
   function boot() {
     syncShellTheme()
-    relocateSource()
     initFullRipple()
     pinTocBar()
     try {

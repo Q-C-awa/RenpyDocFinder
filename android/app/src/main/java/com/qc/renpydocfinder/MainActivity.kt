@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,16 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SearchClearButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.TextField
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -58,12 +49,9 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  * 手机版外壳（界面层）：Compose + Miuix（MIUI / HyperOS 原生组件库）。
  *
  * 网页正文仍然由 WebView 承载（和电脑版同一套页面），这里用 Miuix 负责外壳部分：
- *  · 顶栏 SmallTopAppBar（目录 / 标题 / 语言 / 主题 / 更新）——第 1 个换成原生 Miuix 的组件
- *  · 搜索框 TextField（输入直接驱动网页搜索结果）
  *  · 启动时的「正在准备文档」加载页（InfiniteProgressIndicator + 状态文字）
  *  · 崩溃日志对话框（OverlayDialog）
  *  · 主题配色与系统栏图标（深浅色跟随网页主题）
- * 网页自己的顶栏由 mobile.css 隐藏（只保留钉在顶栏里的章节芯片条），所以不会出现两套控件。
  * 系统栏是透明的（真·边到边），尺寸由 WebShell 换算成 CSS 变量推给网页。
  */
 class MainActivity : ComponentActivity() {
@@ -98,12 +86,10 @@ class MainActivity : ComponentActivity() {
         )
         shell.installCrashHandler()
 
-        /* 系统栏尺寸 → CSS 变量（--shell-top/bottom/left/right）
-           顶栏是原生 SmallTopAppBar，状态栏高度已经由它自己吃掉，所以网页那边 top 记 0；
-           底部导航栏仍由网页的底栏/侧边栏自己让位。 */
+        /* 系统栏尺寸 → CSS 变量（--shell-top/bottom/left/right） */
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            shell.pushInsets(bars.left, if (shell.nativeTopBar) 0 else bars.top, bars.right, bars.bottom)
+            shell.pushInsets(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
@@ -113,107 +99,24 @@ class MainActivity : ComponentActivity() {
             MiuixTheme(
                 colors = if (darkTheme) darkColorScheme() else lightColorScheme(),
             ) {
-                var query by remember { mutableStateOf(TextFieldValue("")) }
-
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MiuixTheme.colorScheme.surface),
                 ) {
-                    /* 原生 Miuix 顶栏：目录 / 标题 / 语言 / 主题 / 更新 */
-                    SmallTopAppBar(
-                        title = "Ren'Py 文档助手",
-                        navigationIcon = {
-                            IconButton(onClick = { shell.openMenu() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_menu),
-                                    contentDescription = "目录",
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { shell.toggleLang() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_translate),
-                                    contentDescription = "切换语言",
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                            IconButton(onClick = { shell.toggleTheme() }) {
-                                Icon(
-                                    painter = painterResource(
-                                        if (darkTheme) R.drawable.ic_light else R.drawable.ic_theme,
-                                    ),
-                                    contentDescription = "切换深浅色",
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                            IconButton(onClick = { shell.checkUpdate() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_refresh),
-                                    contentDescription = "检查文档更新",
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
+                    /* 网页正文：整屏 WebView（布局与之前完全一致，只是外壳换成了 Miuix） */
+                    AndroidView(
+                        factory = { context -> shell.buildWebView(context) },
+                        modifier = Modifier.fillMaxSize(),
                     )
 
-                    /* 原生 Miuix 搜索框：输入即搜（网页那边自带 60ms 防抖） */
-                    TextField(
-                        value = query,
-                        onValueChange = { value ->
-                            query = value
-                            shell.pushQuery(value.text)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                        label = "搜索文档",
-                        useLabelAsPlaceholder = true,
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search),
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        },
-                        trailingIcon = {
-                            if (query.text.isNotEmpty()) {
-                                SearchClearButton(
-                                    onClick = {
-                                        query = TextFieldValue("")
-                                        shell.pushQuery("")
-                                    },
-                                    contentDescription = "清空搜索",
-                                )
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { shell.submitQuery() }),
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                    /* 启动加载页：Miuix 的环形进度 + 阶段文字 */
+                    AnimatedVisibility(
+                        visible = loading,
+                        enter = fadeIn(tween(220)),
+                        exit = fadeOut(tween(260)),
                     ) {
-                        /* 网页正文：电脑版同一套页面 */
-                        AndroidView(
-                            factory = { context -> shell.buildWebView(context) },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-
-                        /* 启动加载页：Miuix 的环形进度 + 阶段文字
-                           （这里必须用包级 AnimatedVisibility：Column 的作用域里还有
-                           ColumnScope.AnimatedVisibility，隐式接收者会选到它并报错） */
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = loading,
-                            enter = fadeIn(tween(220)),
-                            exit = fadeOut(tween(260)),
-                        ) {
-                            LoadingPane(stage)
-                        }
+                        LoadingPane(stage)
                     }
                 }
 

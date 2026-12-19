@@ -29,8 +29,7 @@ import java.util.concurrent.Executors
  *  4. 系统栏尺寸换算成 CSS 变量推给网页（--shell-top/bottom/left/right）；
  *  5. 崩溃日志记录。
  *
- * 界面部分（顶栏、搜索框、加载中、崩溃对话框、主题）在 MainActivity 里用 Compose + Miuix 画；
- * 原生模式下网页自己的顶栏由 mobile.css 隐藏，只保留章节芯片条。
+ * 界面部分（加载中、崩溃对话框、主题）在 MainActivity 里用 Compose + Miuix 画。
  */
 class WebShell(
     private val ctx: Context,
@@ -38,8 +37,6 @@ class WebShell(
     private val onPageFinished: () -> Unit,
     private val onThemeDark: (Boolean) -> Unit,
     private val onCrashLog: (String) -> Unit,
-    /** 顶栏是否由原生 Miuix 组件绘制（true：网页顶栏只留章节芯片条） */
-    val nativeTopBar: Boolean = true,
 ) {
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -66,8 +63,7 @@ class WebShell(
                 val injected = html
                     .replaceFirst(
                         "<head>",
-                        "<head>\n" + (if (nativeTopBar) NATIVE_TOP_BAR_TAG else "") +
-                            "<script>" + boot + "</script>\n<style>" + css + "</style>"
+                        "<head>\n<script>" + boot + "</script>\n<style>" + css + "</style>"
                     )
                     .replaceFirst(
                         "</body>",
@@ -337,36 +333,6 @@ class WebShell(
         main.post { evaluate(js) }
     }
 
-    /* ---------------- 原生组件 → 网页（window.RPDShell） ---------------- */
-
-    /** 调用手机适配脚本暴露的外壳接口；网页还没就绪时静默忽略 */
-    private fun callShellFn(name: String, arg: String? = null) {
-        val call = if (arg == null) "window.RPDShell.$name()"
-        else "window.RPDShell.$name(" + JSONObject.quote(arg) + ")"
-        evaluate(
-            "(function(){try{if(window.RPDShell&&window.RPDShell.$name){" + call +
-                "}}catch(e){}})()"
-        )
-    }
-
-    /** 原生搜索框的输入 → 网页搜索结果 */
-    fun pushQuery(text: String) = callShellFn("setQuery", text)
-
-    /** 原生键盘的回车/搜索键 → 打开选中的结果 */
-    fun submitQuery() = callShellFn("submitQuery")
-
-    /** 顶栏「目录」→ 打开网页侧边栏 */
-    fun openMenu() = callShellFn("openMenu")
-
-    /** 顶栏语言切换（中文 / EN） */
-    fun toggleLang() = callShellFn("toggleLang")
-
-    /** 顶栏深浅色切换 */
-    fun toggleTheme() = callShellFn("toggleTheme")
-
-    /** 顶栏检查文档更新 */
-    fun checkUpdate() = callShellFn("checkUpdate")
-
     /* ---------------- 工具 ---------------- */
 
     private fun readAsset(path: String): String? = try {
@@ -432,10 +398,6 @@ class WebShell(
 
     companion object {
         private const val CRASH_LOG = "crash.log"
-
-        /** 首帧前挂到 html 上的类名：原生顶栏模式下隐藏网页顶栏（见 mobile.css 第 6 节） */
-        private const val NATIVE_TOP_BAR_TAG =
-            "<script>document.documentElement.classList.add('native-topbar')</script>\n"
         const val UA = "RenPyDoc-Finder/1.0"
         private const val HOME_URL = "https://appassets.androidplatform.net/web/index.html"
 
