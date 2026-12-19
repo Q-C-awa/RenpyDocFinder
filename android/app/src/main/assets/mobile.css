@@ -299,3 +299,57 @@ html, body {
   .status-bar { font-size: 11px; }
   .mobile-actions { padding: 8px 10px 10px; }
 }
+
+/* ============ 6) 原生顶栏模式 ============
+   顶栏（目录 / 搜索 / 语言 / 主题 / 更新）改由 Android 原生 Miuix 组件画（MainActivity），
+   网页这边只保留原先钉在顶栏里的「章节芯片条」（#pageToc），
+   其余顶栏内容一律隐藏——不能同时出现两套控件。
+   这个类名由外壳注入的脚本在首帧前挂上，所以不会闪一下再隐藏。 */
+html.native-topbar .top-bar {
+  flex-wrap: wrap;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.native-topbar .top-bar > *:not(.page-toc) { display: none !important; }
+html.native-topbar .top-bar .page-toc {
+  position: static !important;
+  flex: 1 0 100%;
+  order: 99;
+  margin: 0 !important;
+  padding: 6px 12px 8px !important;
+  border-bottom: 1px solid var(--md-outline-variant) !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.native-topbar .top-bar .page-toc:empty { display: none !important; }
+/* 侧边栏里的语言 / 主题 / 更新已经搬到原生顶栏，避免同一个功能出现两套控件 */
+html.native-topbar .mobile-actions { display: none !important; }
+
+/* 「原文」按钮（mobile.js 把它搬进文档页头）：缩成一个圆形图标按钮，没开文档时隐藏 */
+html.native-topbar .view-page .page-head #topSource {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  margin: 0 0 0 4px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+html.native-topbar .view-page .page-head #topSource span { display: none; }
+html.native-topbar .view-page .page-head #topSource[disabled] { display: none; }
+@media (hover: none) {
+  html.native-topbar .view-page .page-head #topSource:hover { background: transparent; box-shadow: none; transform: none; }
+  html.native-topbar .view-page .page-head #topSource:active { background: var(--md-surface-container-high, rgba(0, 0, 0, .06)); }
+}
