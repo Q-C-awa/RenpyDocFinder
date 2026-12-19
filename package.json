@@ -1,6 +1,6 @@
 {
   "name": "renpydocfinder",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Renpy文档查询",
   "main": "electron/main.js",
   "author": "RenPyDoc Finder",

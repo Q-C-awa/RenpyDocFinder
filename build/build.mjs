@@ -182,6 +182,15 @@ function build() {
   }
   writeFileSync(join(args.outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8')
 
+  /* README 预览数据：首页的「README 预览」卡片用它渲染（离线也能看，不依赖网络） */
+  const readmeZh = join(appRoot, 'README.zh-CN.md')
+  const readmeEn = join(appRoot, 'README.md')
+  const readme = {
+    zh: existsSync(readmeZh) ? readFileSync(readmeZh, 'utf8') : '',
+    en: existsSync(readmeEn) ? readFileSync(readmeEn, 'utf8') : ''
+  }
+  writeFileSync(join(args.outDir, 'readme.js'), 'window.RPD_README = ' + JSON.stringify(readme) + ';\n', 'utf8')
+
   const totalBytes = zhFilesOut.concat(enFilesOut).reduce((s, f) => s + C.byteLen(f.content), 0)
   console.log('')
   console.log('构建完成：')

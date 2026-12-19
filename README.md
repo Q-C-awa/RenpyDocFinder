@@ -7,8 +7,10 @@ the original English docs plus the community Chinese translation.
 
 ## What it is
 
-- Two documentation sets in one local app: English original (113 pages, Ren'Py 8.5.2)
+- Two documentation sets in one local app: English original (113 pages, Ren'Py 8.5.4)
   and Chinese translation (103 pages).
+- The home page shows an author card (QC + avatar + GitHub repo links), the original docs
+  index, and an offline README preview.
 - Layout mirrors the official docs: grouped sidebar, content pane, section chip bar.
 - Fully offline: pages, images and the search index are pre-generated into `data/` (~8.7 MB).
 - Hand-written Miuix (MIUI / HyperOS) CSS/JS, zero dependencies (no CDN, no web fonts);

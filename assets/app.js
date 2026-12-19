@@ -1465,6 +1465,163 @@
     renderHome()
   }
 
+  /* ---------------- 首页（作者卡 + 文档索引 + README 预览） ---------------- */
+
+  var HOME = {
+    author: 'QC',
+    avatar: 'https://i2.hdslb.com/bfs/face/eeaf2141ed7b9a8b8d95802462d4266cfde25a90.jpg',
+    profile: 'https://github.com/Q-C-awa',
+    repo: 'https://github.com/Q-C-awa/RenpyDocFinder',
+    readme: 'https://github.com/Q-C-awa/RenpyDocFinder/blob/main/README.zh-CN.md',
+    zhRepo: 'https://gitee.com/kurororo666/Renpydoc-ranslate',
+    enDocs: 'https://www.renpy.org/doc/html/'
+  }
+
+  /* ---- 迷你 Markdown 渲染（只给首页的 README 预览用） ---- */
+  function splitMdRow(line) {
+    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (s) { return s.trim() })
+  }
+
+  function mdInline(text) {
+    var codes = []
+    var s = String(text).replace(/`([^`]+)`/g, function (m, c) {
+      codes.push(c)
+      return '\u0001' + (codes.length - 1) + '\u0001'
+    })
+    s = esc(s)
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, t, u) {
+      return '<a href="' + u + '">' + t + '</a>'
+    })
+    s = s.replace(/\u0001(\d+)\u0001/g, function (m, i) {
+      return '<code>' + esc(codes[+i]) + '</code>'
+    })
+    return s
+  }
+
+  function mdToHtml(md) {
+    var lines = String(md || '').replace(/\r\n?/g, '\n').split('\n')
+    var out = []
+    var list = null
+    var i = 0
+    function closeList() {
+      if (list) { out.push('</' + list + '>'); list = null }
+    }
+    while (i < lines.length) {
+      var line = lines[i]
+      if (/^\s*```/.test(line)) {
+        closeList()
+        var code = []
+        i++
+        while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++ }
+        i++
+        out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>')
+        continue
+      }
+      if (!line.trim()) { closeList(); i++; continue }
+      var h = line.match(/^(#{1,6})\s+(.*)$/)
+      if (h) {
+        closeList()
+        var lv = h[1].length
+        out.push('<h' + lv + '>' + mdInline(h[2]) + '</h' + lv + '>')
+        i++
+        continue
+      }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { closeList(); out.push('<hr>'); i++; continue }
+      /* 4 空格缩进的代码块（README 里就是这种写法） */
+      if (/^ {4}\S/.test(line)) {
+        closeList()
+        var icode = []
+        while (i < lines.length && (/^ {4}/.test(lines[i]) || !lines[i].trim())) {
+          icode.push(lines[i].replace(/^ {4}/, ''))
+          i++
+        }
+        while (icode.length && !icode[icode.length - 1].trim()) icode.pop()
+        out.push('<pre><code>' + esc(icode.join('\n')) + '</code></pre>')
+        continue
+      }
+      if (/^\s*>\s?/.test(line)) {
+        closeList()
+        var quote = []
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, '')); i++ }
+        out.push('<blockquote>' + mdToHtml(quote.join('\n')) + '</blockquote>')
+        continue
+      }
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length && /^\s*\|?[\s:\-|]+\|/.test(lines[i + 1])) {
+        closeList()
+        var head = splitMdRow(line)
+        i += 2
+        var rows = []
+        while (i < lines.length && lines[i].indexOf('|') >= 0 && lines[i].trim()) { rows.push(splitMdRow(lines[i])); i++ }
+        var table = '<div class="readme-table"><table><thead><tr>'
+        for (var a = 0; a < head.length; a++) table += '<th>' + mdInline(head[a]) + '</th>'
+        table += '</tr></thead><tbody>'
+        for (var r = 0; r < rows.length; r++) {
+          table += '<tr>'
+          for (var c = 0; c < rows[r].length; c++) table += '<td>' + mdInline(rows[r][c]) + '</td>'
+          table += '</tr>'
+        }
+        out.push(table + '</tbody></table></div>')
+        continue
+      }
+      var li = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/)
+      if (li) {
+        var kind = /\d/.test(li[2]) ? 'ol' : 'ul'
+        if (list !== kind) { closeList(); list = kind; out.push('<' + kind + '>') }
+        out.push('<li>' + mdInline(li[3]) + '</li>')
+        i++
+        continue
+      }
+      closeList()
+      var para = [line]
+      i++
+      while (i < lines.length && lines[i].trim() &&
+        !/^(#{1,6}\s|```|\s*>\s?|\s*([-*+]|\d+\.)\s)/.test(lines[i])) { para.push(lines[i]); i++ }
+      out.push('<p>' + mdInline(para.join(' ')) + '</p>')
+    }
+    closeList()
+    return out.join('\n')
+  }
+
+  function homeHeroHtml() {
+    var zhPages = (META && META.docZh && META.docZh.pages) || 0
+    var enPages = (META && META.docEn && META.docEn.pages) || 0
+    var enVer = (META && META.docEn && META.docEn.version) || ''
+    var h = '<section class="home-hero">'
+    h += '<a class="hero-avatar-wrap" href="' + HOME.profile + '" title="作者 ' + HOME.author + ' · GitHub 主页">'
+    h += '<img class="hero-avatar" src="' + HOME.avatar + '" alt="' + HOME.author + '" referrerpolicy="no-referrer" onerror="this.style.display=&quot;none&quot;">'
+    h += '<span class="hero-avatar-fallback">' + HOME.author + '</span>'
+    h += '</a>'
+    h += '<div class="hero-main">'
+    h += '<h1 class="hero-title">Ren\'Py 文档查询</h1>'
+    h += '<p class="hero-sub">离线中英文 Ren\'Py 文档 · 字符级模糊搜索 · 电脑与手机同一套界面</p>'
+    h += '<div class="hero-chips">'
+    h += '<span class="hero-chip">作者 <b>' + HOME.author + '</b></span>'
+    if (zhPages) h += '<span class="hero-chip">中文 <b>' + zhPages + '</b> 页</span>'
+    if (enPages) h += '<span class="hero-chip">英文 <b>' + enPages + '</b> 页' + (enVer ? ' · v' + esc(enVer) : '') + '</span>'
+    h += '</div>'
+    h += '<div class="hero-links">'
+    h += '<a class="hero-link primary" href="' + HOME.repo + '">' + iconRef('menu-book') + '<span>GitHub 仓库</span></a>'
+    h += '<a class="hero-link" href="' + HOME.readme + '"><span>README 原文</span></a>'
+    h += '<a class="hero-link" href="' + HOME.zhRepo + '"><span>中文文档来源</span></a>'
+    h += '<a class="hero-link" href="' + HOME.enDocs + '"><span>英文官方文档</span></a>'
+    h += '</div></div>'
+    h += '<div class="hero-actions">'
+    h += '<button class="hero-btn primary" data-home-act="search">' + iconRef('search') + '<span>搜索文档</span></button>'
+    h += '<button class="hero-btn" data-home-act="update">' + iconRef('refresh') + '<span>检查更新</span></button>'
+    h += '</div></section>'
+    return h
+  }
+
+  function homeReadmeHtml() {
+    var data = window.RPD_README || null
+    if (!data) return '<div class="readme-empty">正在载入 README…（若一直为空，说明数据里没有 readme.js，重新构建一次索引即可）</div>'
+    var md = (state.lang === 'zh' ? data.zh : data.en) || data.zh || data.en || ''
+    if (!md) return '<div class="readme-empty">这个语言暂时没有 README。</div>'
+    return mdToHtml(md)
+  }
+
   function renderHome(retried) {
     var page = pageOf(state.lang, 'index')
     if (!page) {
@@ -1481,8 +1638,26 @@
       ensurePages(state.lang).then(function () { renderHome(true) }).catch(function () {})
       return
     }
-    els.viewHome.innerHTML = '<div class="doc-body">' + page.html + '</div>'
+    var html = '<div class="home-wrap">'
+    html += homeHeroHtml()
+    html += '<section class="home-card"><div class="home-card-head"><span class="home-card-title">文档索引</span>'
+    html += '<span class="home-card-hint">点击条目直接跳转</span></div>'
+    html += '<div class="doc-body">' + page.html + '</div></section>'
+    html += '<section class="home-card"><div class="home-card-head"><span class="home-card-title">README 预览</span>'
+    html += '<button class="home-card-more" data-home-act="readme-toggle">展开全部</button></div>'
+    html += '<div class="readme-body clamped" id="homeReadme">' + homeReadmeHtml() + '</div></section>'
+    html += '</div>'
+    els.viewHome.innerHTML = html
     applyDocEnhance(els.viewHome)
+    /* README 数据是懒加载的：还没加载过就取一次，取到后只刷新预览块 */
+    if (!window.RPD_README) {
+      /* 带上数据版本号，避免重建索引后浏览器仍用旧的 readme.js */
+      var readmeUrl = resolveDataUrl('data/readme.js') + '?v=' + encodeURIComponent((META && META.generated) || '1')
+      loadScript(readmeUrl).then(function () {
+        var box = els.viewHome.querySelector('#homeReadme')
+        if (box) box.innerHTML = homeReadmeHtml()
+      }).catch(function () { /* 没有 readme.js 就保留提示文案 */ })
+    }
   }
 
   function pageBack() {
@@ -1712,6 +1887,7 @@
     var filter = ''
     var html = ''
     var totalItems = 0
+    var animIndex = 0   /* 侧边目录项进场的错开序号（CSS 变量 --i） */
     for (var g = 0; g < groups.length; g++) {
       var group = groups[g]
       var items = Array.isArray(group.items) ? group.items : []
@@ -1729,7 +1905,8 @@
           else fallback = '<span class="n-fallback">—</span>'
         }
         var active = state.current && state.current.slug === item.slug ? ' active' : ''
-        itemsHtml += '<button class="nav-item' + active + '" data-slug="' + esc(item.slug) + '">'
+        var stagger = Math.min(animIndex++, 16)
+        itemsHtml += '<button class="nav-item' + active + '" data-slug="' + esc(item.slug) + '" style="--i:' + stagger + '">'
         itemsHtml += '<span class="n-title">' + esc(title) + '</span>' + fallback
         itemsHtml += '</button>'
       }
@@ -1737,7 +1914,7 @@
       var collapsed = collapsedGroups[state.lang + ':' + g] ? ' collapsed' : ''
       html += '<div class="nav-group' + (group.extras ? ' nav-group-extras' : '') + collapsed + '" data-group="' + g + '">'
       html += '<button class="nav-caption">' + iconRef('expand-more') + '<span>' + esc(group.caption) + '</span></button>'
-      html += '<div class="nav-items">' + itemsHtml + '</div>'
+      html += '<div class="nav-items"><div class="nav-items-inner">' + itemsHtml + '</div></div>'
       html += '</div>'
     }
     if (!html) html = '<div class="nav-empty">目录为空</div>'
@@ -2205,6 +2382,22 @@
       }
     }
     els.viewHome.addEventListener('click', docClick)
+    /* 首页作者卡上的按钮动作 */
+    els.viewHome.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-home-act]') : null
+      if (!btn) return
+      var act = btn.getAttribute('data-home-act')
+      if (act === 'search') {
+        try { els.searchInput.focus(); els.searchInput.select() } catch (e2) { /* ignore */ }
+      } else if (act === 'update') {
+        checkUpdates(true)
+      } else if (act === 'readme-toggle') {
+        var box = els.viewHome.querySelector('#homeReadme')
+        if (!box) return
+        var clamped = box.classList.toggle('clamped')
+        btn.textContent = clamped ? '展开全部' : '收起预览'
+      }
+    })
     els.pageBody.addEventListener('click', docClick)
 
     var tocRaf = 0
