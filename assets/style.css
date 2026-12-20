@@ -1813,8 +1813,23 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 
 /* ============ 响应式 ============ */
+/* 桌面侧栏保持固定内容宽度，整体滑出，不挤压目录文字。 */
+#btnMenu .panel-icon { display: none; fill: none; }
 @media (min-width: 921px) {
-  #btnMenu { display: none; }
+  #btnMenu .drawer-icon { display: none; }
+  #btnMenu .panel-icon { display: block; }
+  #btnMenu .panel-arrow { transform-origin: 15px 12px; transition: transform var(--trans); }
+  #btnMenu[aria-expanded="false"] .panel-arrow { transform: scaleX(-1); }
+  .sidebar { transition: margin-left var(--spring), background var(--trans), border-color var(--trans); }
+  .sidebar-hidden .sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
+  .sidebar-hidden .snackbar { left: 50%; max-width: min(560px, 92vw); }
+  .view-results { width: 100%; max-width: calc(53.75rem + 48px); margin-inline: auto; }
+  .top-search { max-width: clamp(520px, 48vw, 56rem); margin-inline: auto; }
+  .top-actions { margin-left: 0; }
+  .brand-title { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, #btnMenu .panel-arrow { transition: none; }
 }
 /* 搜索框随窗口宽度分级缩放 */
 @media (max-width: 1180px) {
@@ -1859,6 +1874,24 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   .page-head { margin: 0 -12px 6px; padding: 8px 10px; }
   .view-results { padding: 4px 12px 30px; }
   .status-bar { gap: 8px; }
+}
+
+/* 窄屏给搜索独占一行，不让目录和操作按钮挤掉输入区。 */
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; height: auto; padding-block: 5px 9px; }
+  .top-search { order: 1; flex: 0 0 100%; margin: 0; }
+  .top-actions { gap: 3px; }
+  #topSource { padding: 0; width: 40px; height: 40px; justify-content: center; }
+  #topSource span { display: none; }
+}
+@media (max-width: 520px) {
+  .brand-text { display: none; }
+  .brand { padding-inline: 2px; }
+}
+@media (max-width: 360px) {
+  .top-bar { gap: 3px; padding-inline: 4px; }
+  .seg button { padding-inline: 6px; min-width: 36px; }
+  .top-actions { gap: 0; }
 }
 
 /* ============ 滚动条（MIUI 细滚动条） ============ */

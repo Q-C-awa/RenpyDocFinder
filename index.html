@@ -44,7 +44,12 @@
 
 <div class="app">
   <header class="top-bar" id="topBar">
-    <button class="icon-btn" id="btnMenu" aria-label="目录" title="目录"><svg><use href="#i-menu"></use></svg></button>
+    <button class="icon-btn" id="btnMenu" aria-controls="sidebar" aria-expanded="true" aria-label="收起目录" title="收起目录">
+      <svg class="drawer-icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+      <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16"/><path class="panel-arrow" d="m16.5 9-3 3 3 3"/>
+      </svg>
+    </button>
     <div class="brand" id="brand" role="button" tabindex="0" title="回到首页">
       <span class="brand-logo">
         <img id="brandIcon" alt="RenPyDoc" style="display:none">

@@ -2093,15 +2093,39 @@
   }
 
   var scrimTimer = null
-  function openSidebarMobile() {
-    if (window.matchMedia && !window.matchMedia('(max-width: 920px)').matches) return
+  var narrowLayout = window.matchMedia('(max-width: 920px)')
+  var sidebarHidden = store.get('sidebarHidden', '0') === '1'
+  function syncSidebar() {
+    var mobile = narrowLayout.matches
+    var visible = mobile ? els.sidebar.classList.contains('open') : !sidebarHidden
+    document.documentElement.classList.toggle('sidebar-hidden', !mobile && sidebarHidden)
+    if (!visible && els.sidebar.contains(document.activeElement)) els.btnMenu.focus({ preventScroll: true })
+    els.sidebar.toggleAttribute('inert', !visible)
+    els.btnMenu.setAttribute('aria-expanded', String(visible))
+    var label = visible ? '收起目录' : '展开目录'
+    els.btnMenu.setAttribute('aria-label', label)
+    els.btnMenu.title = label
+  }
+  function toggleSidebar() {
+    if (!narrowLayout.matches) {
+      sidebarHidden = !sidebarHidden
+      store.set('sidebarHidden', sidebarHidden ? '1' : '0')
+      syncSidebar()
+      return
+    }
+    if (els.sidebar.classList.contains('open')) return closeSidebarMobile()
     if (scrimTimer) { clearTimeout(scrimTimer); scrimTimer = null }
     els.sidebar.classList.add('open')
     els.scrim.hidden = false
-    requestAnimationFrame(function () { els.scrim.classList.add('show') })
+    syncSidebar()
+    requestAnimationFrame(function () {
+      if (els.sidebar.classList.contains('open')) els.scrim.classList.add('show')
+    })
   }
   function closeSidebarMobile() {
+    if (!els.sidebar.classList.contains('open')) return
     els.sidebar.classList.remove('open')
+    syncSidebar()
     els.scrim.classList.remove('show')
     if (scrimTimer) clearTimeout(scrimTimer)
     scrimTimer = setTimeout(function () { els.scrim.hidden = true; scrimTimer = null }, 220)
@@ -2548,7 +2572,17 @@
       els.searchInput.focus()
     })
 
-    els.btnMenu.addEventListener('click', openSidebarMobile)
+    syncSidebar()
+    els.btnMenu.addEventListener('click', toggleSidebar)
+    function resetDrawer() {
+      clearTimeout(scrimTimer)
+      els.sidebar.classList.remove('open')
+      els.scrim.classList.remove('show')
+      els.scrim.hidden = true
+      syncSidebar()
+    }
+    if (narrowLayout.addEventListener) narrowLayout.addEventListener('change', resetDrawer)
+    else narrowLayout.addListener(resetDrawer)
     els.scrim.addEventListener('click', closeSidebarMobile)
 
     /* 右键快捷菜单 */
