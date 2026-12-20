@@ -383,7 +383,6 @@ html.theme-reveal::view-transition-new(root) {
 }
 .seg button:hover { color: var(--md-on-surface); }
 .seg button.active { background: transparent; color: var(--md-on-surface); box-shadow: none; }
-.seg button:active { transform: scale(.96); }
 .seg button:focus-visible { outline: 2px solid var(--mi-focus-ring); }
 
 .icon-btn {
@@ -476,7 +475,6 @@ html.theme-reveal::view-transition-new(root) {
   transition: background var(--trans-fast), color var(--trans-fast);
 }
 .nav-caption:hover { background: var(--md-surface-container-high); }
-.nav-caption:active { transform: scale(.985); }
 .nav-caption:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--mi-focus-ring); }
 .nav-caption svg { width: 1em; height: 1em; fill: currentColor; flex: none; opacity: .7; transition: transform var(--spring); }
 .nav-group.collapsed .nav-caption svg { transform: rotate(-90deg); }
@@ -523,7 +521,6 @@ html.theme-reveal::view-transition-new(root) {
   transition: background var(--trans-fast), color var(--trans-fast), transform var(--spring);
 }
 .nav-item:hover { background: var(--md-surface-container-high); color: var(--md-on-surface); }
-.nav-item:active { transform: scale(.985); }
 .nav-item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--mi-focus-ring); }
 .nav-item .n-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-item .n-fallback {
@@ -541,7 +538,6 @@ html.theme-reveal::view-transition-new(root) {
 .nav-item.active {
   background: var(--md-tertiary-container);
   color: var(--mi-accent-text);
-  font-weight: 700;
   animation: tint-in 260ms cubic-bezier(.3, 1.22, .46, 1) both;
 }
 .nav-item.active .n-fallback {
@@ -1163,7 +1159,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring), transform var(--spring);
 }
 .toc-chip:hover { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
-.toc-chip:active { transform: scale(.95); }
 .toc-chip.active {
   background: var(--md-tertiary-container);
   color: var(--mi-accent-text);
@@ -1196,7 +1191,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
 }
-.nav-btn:active { transform: scale(.985); }
 .nav-btn .nav-arrow { font-size: 1.0625rem; color: var(--mi-accent-text); line-height: 1; transition: transform var(--spring); }
 .nav-btn:hover .nav-arrow { transform: translateX(-3px); }
 .nav-btn.next:hover .nav-arrow { transform: translateX(3px); }
@@ -1224,7 +1218,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring), transform var(--spring);
 }
 .chip:hover { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
-.chip:active { transform: scale(.96); }
 .chip.active {
   background: var(--md-tertiary-container);
   color: var(--mi-accent-text);
@@ -1257,6 +1250,11 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 /* 按下快速响应，松手沿默认弹性曲线复位。 */
 :is(.hero-btn, .hero-link, .result-card, .chip, .toc-chip, .nav-item, .icon-btn, .nav-btn):active {
   transition-duration: 85ms;
+}
+/* 标签按下只改变底色，避免文字跟随按钮缩放、重新栅格化。 */
+:is(.toc-chip, .chip, .nav-item, .nav-caption, .nav-btn, .seg button):active {
+  background-color: var(--mi-tint-strong);
+  box-shadow: inset 0 0 0 1px var(--mi-tint-strong);
 }
 .result-card.selected .kind-badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent); }
 .result-card:focus-visible { outline: 2px solid var(--mi-focus-ring); outline-offset: -2px; }
@@ -1679,8 +1677,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 /* 目录项悬停时轻轻右移，像 MIUI 设置列表 */
 .nav-item:hover { transform: translateX(2px); }
-.nav-item:active { transform: translateX(2px) scale(.985); }
-/* 选中时不改变字号、字重或占位，避免长章节栏横向跳动。 */
 /* 搜索框聚焦时图标轻微放大，提示进入输入状态 */
 .top-search:focus-within .search-icon { transform: scale(1.08) rotate(-8deg); }
 @media (hover: hover) and (pointer: fine) {
