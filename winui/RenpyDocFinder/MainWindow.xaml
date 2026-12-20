@@ -7,103 +7,104 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <!-- 真 · WinUI 材质：Mica（Windows 11 的系统背景材质，由系统合成为窗口底） -->
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
-    <Grid x:Name="Root">
-        <NavigationView
-            x:Name="Nav"
-            IsBackButtonVisible="Collapsed"
-            IsSettingsVisible="False"
-            IsPaneToggleButtonVisible="True"
-            PaneDisplayMode="Auto"
-            ExpandedModeThresholdWidth="960"
-            OpenPaneLength="284"
-            CompactPaneLength="48"
-            SelectionChanged="OnNavSelectionChanged">
-
-            <NavigationView.PaneHeader>
-                <StackPanel Margin="18,14,12,10" Spacing="2">
-                    <TextBlock Text="文档目录" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="PaneCount" Text="" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" SizeChanged="OnLayoutChanged">
+        <Grid.Resources>
+            <Style x:Key="RoundAction" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="CornerRadius" Value="20" />
+                <Setter Property="Padding" Value="10" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Padding="14,0" ColumnSpacing="8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Click="OnTogglePane" Style="{StaticResource RoundAction}" AutomationProperties.Name="目录" ToolTipService.ToolTip="目录">
+                <FontIcon Glyph="&#xE700;" FontSize="17" />
+            </Button>
+            <Button x:Name="Brand" Grid.Column="1" Click="OnHome" Style="{StaticResource RoundAction}" Padding="6,4,14,4" ToolTipService.ToolTip="回到首页">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Image Source="ms-appx:///assets/ico/window-icon.png" Width="38" Height="38" />
+                    <StackPanel x:Name="BrandText" VerticalAlignment="Center">
+                        <TextBlock Text="Ren'Py 文档助手" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="RenPyDoc Finder" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
                 </StackPanel>
+            </Button>
+            <AutoSuggestBox Grid.Column="2" x:Name="SearchBox" QueryIcon="Find" VerticalAlignment="Center" CornerRadius="21"
+                            Height="40" PlaceholderText="搜索文档、API 或关键词" TextChanged="OnSearchTextChanged"
+                            QuerySubmitted="OnSearchSubmitted" PreviewKeyDown="OnSearchKeyDown">
+                <AutoSuggestBox.Resources>
+                    <CornerRadius x:Key="ControlCornerRadius">20</CornerRadius>
+                    <Style x:Key="AutoSuggestBoxTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+                        <Setter Property="CornerRadius" Value="20" />
+                        <Setter Property="Padding" Value="16,8,12,8" />
+                    </Style>
+                </AutoSuggestBox.Resources>
+            </AutoSuggestBox>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border CornerRadius="22" Background="{ThemeResource ControlFillColorSecondaryBrush}" Padding="6,0">
+                    <SelectorBar x:Name="LangBar" SelectionChanged="OnLangChanged">
+                        <SelectorBar.Items>
+                            <SelectorBarItem x:Name="LangZhItem" Text="中文" />
+                            <SelectorBarItem x:Name="LangEnItem" Text="EN" />
+                        </SelectorBar.Items>
+                    </SelectorBar>
+                </Border>
+                <Button x:Name="SourceButton" Click="OnOpenSource" Content="原文" IsEnabled="False" CornerRadius="20" Padding="14,7" />
+                <Button x:Name="ThemeButton" Click="OnToggleTheme" Style="{StaticResource RoundAction}" AutomationProperties.Name="切换主题" ToolTipService.ToolTip="切换主题 · Alt+T">
+                    <FontIcon x:Name="ThemeIcon" Glyph="&#xE706;" FontSize="17" />
+                </Button>
+                <Button x:Name="UpdateButton" Click="OnCheckUpdate" Style="{StaticResource RoundAction}" AutomationProperties.Name="检查更新" ToolTipService.ToolTip="检查更新">
+                    <FontIcon Glyph="&#xE72C;" FontSize="17" />
+                </Button>
+            </StackPanel>
+        </Grid>
+        <NavigationView Grid.Row="1" x:Name="Nav" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                        IsPaneToggleButtonVisible="False" IsTitleBarAutoPaddingEnabled="False" PaneDisplayMode="Left"
+                        OpenPaneLength="272" CompactPaneLength="0" SelectionChanged="OnNavSelectionChanged">
+            <NavigationView.PaneHeader>
+                <Grid Margin="20,14,18,10">
+                    <TextBlock Text="文档目录" FontWeight="SemiBold" FontSize="16" />
+                    <TextBlock x:Name="PaneCount" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
             </NavigationView.PaneHeader>
-
             <NavigationView.PaneFooter>
                 <StackPanel Margin="6,6,6,12" Spacing="2">
                     <HyperlinkButton Content="中文文档仓库 (Gitee)" Click="OnOpenZhRepo" />
                     <HyperlinkButton Content="英文官方文档 (renpy.org)" Click="OnOpenEnDocs" />
                 </StackPanel>
             </NavigationView.PaneFooter>
-
-            <!-- 内容区 -->
             <Grid x:Name="ContentHost">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 命令区：AutoSuggestBox + 语言 SelectorBar + 主题 / 更新 -->
-                <Grid Grid.Row="0" Margin="24,14,24,10" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <AutoSuggestBox
-                        x:Name="SearchBox"
-                        Grid.Column="0"
-                        QueryIcon="Find"
-                        PlaceholderText="搜索文档（字符级模糊匹配，多个词用 | 分隔）"
-                        TextChanged="OnSearchTextChanged"
-                        QuerySubmitted="OnSearchSubmitted"
-                        PreviewKeyDown="OnSearchKeyDown" />
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <SelectorBar x:Name="LangBar" SelectionChanged="OnLangChanged">
-                            <SelectorBar.Items>
-                                <SelectorBarItem x:Name="LangZhItem" Text="中文" />
-                                <SelectorBarItem x:Name="LangEnItem" Text="EN" />
-                            </SelectorBar.Items>
-                        </SelectorBar>
-                        <Button x:Name="ThemeButton" Click="OnToggleTheme" Padding="9,7,9,7">
-                            <FontIcon x:Name="ThemeIcon" Glyph="&#xE706;" FontSize="15" />
-                        </Button>
-                        <Button x:Name="UpdateButton" Click="OnCheckUpdate" Padding="9,7,9,7">
-                            <FontIcon Glyph="&#xE72C;" FontSize="15" />
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <!-- 三块内容：首页 / 搜索结果 / 文档页 -->
-                <Grid Grid.Row="1" x:Name="ViewHost">
-                    <Grid.ChildrenTransitions>
-                        <TransitionCollection>
-                            <EntranceThemeTransition FromVerticalOffset="28" IsStaggeringEnabled="True" />
-                            <RepositionThemeTransition />
-                            <ContentThemeTransition />
-                        </TransitionCollection>
-                    </Grid.ChildrenTransitions>
-
+                <Grid x:Name="ViewHost">
                     <!-- 首页 -->
-                    <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" Padding="24,4,24,28">
-                        <StackPanel x:Name="HomePanel" Spacing="14">
+                    <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" Padding="24,20,24,28">
+                        <StackPanel x:Name="HomePanel" MaxWidth="1024" Spacing="14">
                         </StackPanel>
                     </ScrollViewer>
 
                     <!-- 搜索结果 -->
-                    <ScrollViewer x:Name="ResultsScroll" VerticalScrollBarVisibility="Auto" Padding="24,4,24,28" Visibility="Collapsed">
-                        <StackPanel x:Name="ResultsPanel" Spacing="10">
-                        </StackPanel>
-                    </ScrollViewer>
+                    <Grid x:Name="ResultsHost" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="24,14,24,8">
+                            <StackPanel x:Name="Filters" Orientation="Horizontal" Spacing="6" />
+                        </ScrollViewer>
+                        <ScrollViewer Grid.Row="1" x:Name="ResultsScroll" VerticalScrollBarVisibility="Auto" Padding="24,6,24,28">
+                            <StackPanel x:Name="ResultsPanel" MaxWidth="960" Spacing="10" />
+                        </ScrollViewer>
+                    </Grid>
 
                     <!-- 文档页 -->
                     <Grid x:Name="PageHost" Visibility="Collapsed" RowSpacing="0">
@@ -113,30 +114,27 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="24,0,24,6" ColumnSpacing="8">
+                        <Grid Grid.Row="0" Margin="24,12,24,8" ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="BackButton" Grid.Column="0" Click="OnPageBack" Padding="8,6,8,6" Visibility="Collapsed">
+                            <Button x:Name="BackButton" Style="{StaticResource RoundAction}" AutomationProperties.Name="返回" Grid.Column="0" Click="OnPageBack" Padding="8,6,8,6" Visibility="Collapsed">
                                 <FontIcon Glyph="&#xE72B;" FontSize="14" />
                             </Button>
                             <TextBlock x:Name="PageTitle" Grid.Column="1" VerticalAlignment="Center"
                                        Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                            <Button x:Name="SourceButton" Grid.Column="2" Click="OnOpenSource" Padding="8,6,8,6">
-                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
-                            </Button>
                         </Grid>
 
-                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                        <ScrollViewer x:Name="TocScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                                       Padding="24,0,24,6">
                             <StackPanel x:Name="TocPanel" Orientation="Horizontal" Spacing="6">
                             </StackPanel>
                         </ScrollViewer>
 
                         <ScrollViewer x:Name="DocScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="24,4,24,32">
-                            <StackPanel x:Name="DocPanel" Spacing="0">
+                            <StackPanel x:Name="DocPanel" MaxWidth="860" Spacing="0">
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -144,34 +142,33 @@
                 </Grid>
 
                 <!-- 载入中（覆盖在内容区上面，不参与视图转场） -->
-                <StackPanel x:Name="LoadingPanel" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                <StackPanel x:Name="LoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                     <ProgressRing IsActive="True" Width="40" Height="40" />
                     <TextBlock x:Name="LoadingText" Text="正在准备文档…" HorizontalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-
-                <!-- 底部状态栏 -->
-                <Border Grid.Row="2" BorderThickness="0,1,0,0"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        Background="{ThemeResource LayerFillColorDefaultBrush}">
-                    <Grid Margin="16,0,16,0" Height="30" ColumnSpacing="14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="StatusDocs" Grid.Column="0" VerticalAlignment="Center"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="StatusUpdate" Grid.Column="1" VerticalAlignment="Center"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="StatusHint" Grid.Column="2" VerticalAlignment="Center"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                    </Grid>
-                </Border>
             </Grid>
         </NavigationView>
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="2" BorderThickness="0,1,0,0"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <Grid Margin="16,0,16,0" Height="30" ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusDocs" Grid.Column="0" VerticalAlignment="Center"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="StatusUpdate" Grid.Column="1" VerticalAlignment="Center"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="StatusHint" Grid.Column="2" VerticalAlignment="Center"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </Grid>
+        </Border>
     </Grid>
 </Window>

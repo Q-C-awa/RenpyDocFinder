@@ -15,7 +15,7 @@ community Chinese translation. The Windows desktop app is a **native WinUI 3** a
 - Layout mirrors the official docs: grouped sidebar, content pane, section chip bar.
 - Fully offline: pages, images and the search index are pre-generated into `data/` (~8.7 MB).
 - A native WinUI 3 desktop app for Windows (NavigationView, AutoSuggestBox, SelectorBar,
-  ContentDialog, InfoBar, Mica backdrop, built-in page/connected/composition animations) that
+  ContentDialog, InfoBar, an adaptive toolbar, connected and composition animations) that
   renders the documentation with real XAML controls — headings, paragraphs, code blocks with
   Ren'Py/Python highlighting and copy buttons, tables, admonitions, images, section chips.
 - The same data also drives a self-contained web UI (`index.html` + Miuix-styled CSS, zero

@@ -13,10 +13,10 @@ Ren'Py 文档的离线浏览与智能搜索工具：收录**英文原版文档**
 - 布局照搬原版：左侧分组目录、右侧正文、正文上方章节快捷栏。
 - 完全离线：页面、图片、搜索索引都预生成在 `data/`（约 8.7 MB）。
 - 电脑端界面用**真 WinUI 3 控件**写：`NavigationView` 左侧分组目录、`AutoSuggestBox` 搜索框、
-  `SelectorBar` 语言切换、`ContentDialog` 更新提示、`InfoBar` 提示块、`MicaBackdrop` 云母材质；
+  `SelectorBar` 语言切换、`ContentDialog` 更新提示、`InfoBar` 提示块、自适应全宽顶栏；
   正文用 `TextBlock` / `RichTextBlock` / `Grid` / `Image` / `ScrollViewer` 原生渲染，
   代码块带 Ren'Py / Python 语法高亮与一键复制。
-- 动效全部走 WinUI 自带能力：入场与重新排布转场、主题过渡、连通动画（结果标题飞到文档标题）、
+- 动效全部走 WinUI 自带能力：内容分批入场、连通动画（结果标题飞到文档标题）、
   Composition 逐项上浮淡入、卡片悬停投影。
 - 同一份数据也驱动一套自包含网页 UI（`index.html` + Miuix 风格 CSS，零外部依赖），
   手机版就是内嵌这套页面；直接用浏览器打开 `index.html` 也能用。

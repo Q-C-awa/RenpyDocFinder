@@ -5,14 +5,11 @@
 
 ## 为什么是 Windows App SDK
 
-`D:\Renpy_docx\ui\microsoft-ui-xaml-main` 是 WinUI 的**源码仓库**（XAML 框架本体，只能在微软内部
-的构建环境里编译），应用要引用的是它的发行形态：NuGet 上的 `Microsoft.WindowsAppSDK`，
-其中携带的 `Microsoft.UI.Xaml` 就是 WinUI 3 控件库。所以这里按官方方式引用这个包，
-里面用到的每个控件都是 WinUI 自己的实现（不是自绘的仿制品）：
+工程通过 NuGet 引用 `Microsoft.WindowsAppSDK`，使用其中的 `Microsoft.UI.Xaml` 控件库。
 
 | 界面部分 | 用到的 WinUI 控件 / 能力 |
 | --- | --- |
-| 窗口背景 | `MicaBackdrop`（Windows 11 系统云母材质，由系统合成） |
+| 窗口布局 | 64px 全宽工具栏、272px 目录、最大宽度 860px 的正文和独立状态栏，使用不透明主题背景 |
 | 左侧文档目录 | `NavigationView`（分组标题 `NavigationViewItemHeader`、`NavigationViewItem`、内置选中指示条动画） |
 | 搜索框 | `AutoSuggestBox`（`QueryIcon="Find"`） |
 | 语言切换 | `SelectorBar` + `SelectorBarItem`（自带滑块指示器动画） |
@@ -25,12 +22,9 @@
 
 ## 动画（全部是 WinUI 自己的动效，不是 CSS 动画）
 
-- `MicaBackdrop` 系统材质
-- `EntranceThemeTransition` + `RepositionThemeTransition` + `ContentThemeTransition`
-  挂在视图宿主上，切换首页 / 搜索 / 文档页时由框架播放入场与重新排布转场，主题切换也走框架过渡
+- 首页、搜索结果和文档内容分别入场，不叠加整页转场。自定义动画遵循系统动画设置。
 - `ConnectedAnimationService`：搜索结果卡片的标题「飞」到文档页标题上
-- Composition 逐项入场（`AnimateIn`）：`Vector3KeyFrameAnimation` + Fluent 缓动
-  `cubic-bezier(0,0,0,1)`，最多错开 14 项、步进 26ms，不会拖长
+- Composition 逐项入场（`AnimateIn`）：默认上浮 10px，320ms，`cubic-bezier(.22,1,.36,1)`；结果列表只错开前 6 项。
 - Composition 悬停/按下（`WireCardMotion`）：卡片上浮 + `ThemeShadow` 投影 + 轻微缩放
 - 定位高亮：`Storyboard` 驱动 `Opacity` 关键帧，跳到锚点时标题闪一层强调色
 - `NavigationView` / `SelectorBar` / `ProgressRing` / `ContentDialog` 的自带动画

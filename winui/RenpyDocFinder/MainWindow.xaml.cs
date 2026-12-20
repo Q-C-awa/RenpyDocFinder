@@ -68,6 +68,8 @@ public sealed partial class MainWindow : Window
         _searchTimer.IsRepeating = false;
         _searchTimer.Tick += (_, _) => RunSearch(_pendingQuery);
 
+        BuildFilters();
+        DocScroll.ViewChanged += (_, _) => UpdateActiveSection();
         LoadEverything();
         Closed += (_, _) => _searchTimer.Stop();
 
@@ -81,6 +83,34 @@ public sealed partial class MainWindow : Window
             });
         }
     }
+
+    private bool? _compact;
+    private void OnLayoutChanged(object sender, SizeChangedEventArgs e)
+    {
+        var width = e.NewSize.Width;
+        BrandText.Visibility = width >= 850 ? Visibility.Visible : Visibility.Collapsed;
+        Brand.Visibility = width >= 580 ? Visibility.Visible : Visibility.Collapsed;
+        StatusHint.Visibility = width >= 770 ? Visibility.Visible : Visibility.Collapsed;
+        var compact = width < 960;
+        if (_compact == compact) return;
+        _compact = compact;
+        Nav.PaneDisplayMode = compact ? NavigationViewPaneDisplayMode.LeftMinimal : NavigationViewPaneDisplayMode.Left;
+        Nav.IsPaneOpen = !compact;
+    }
+
+    private void OnTogglePane(object sender, RoutedEventArgs e) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
+
+    private void OnHome(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Text = "";
+        _searchTimer?.Stop();
+        _history.Clear();
+        _currentPage = null;
+        ShowHome();
+        HomeScroll.ChangeView(null, 0, null, true);
+    }
+
+    private static string CleanTitle(string title) => title.Replace("\uf0c1", "").Replace("¶", "").Trim();
 
     private void TryResize(int w, int h)
     {
@@ -136,10 +166,9 @@ public sealed partial class MainWindow : Window
                 total++;
                 Nav.MenuItems.Add(new NavigationViewItem
                 {
-                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
-                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title,
+                    Content = CleanTitle(string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
+                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title),
                     Tag = it.Slug,
-                    Icon = new SymbolIcon(Symbol.Document),
                 });
             }
         }
@@ -151,10 +180,9 @@ public sealed partial class MainWindow : Window
                 total++;
                 Nav.MenuItems.Add(new NavigationViewItem
                 {
-                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
-                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title,
+                    Content = CleanTitle(string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
+                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title),
                     Tag = it.Slug,
-                    Icon = new SymbolIcon(Symbol.Page),
                 });
             }
         }
@@ -170,16 +198,17 @@ public sealed partial class MainWindow : Window
 
     /* ---------------- 视图切换 ---------------- */
     /// <summary>
-    /// 切换视图时给 ViewHost 换子节点——这样才会触发 WinUI 的
-    /// EntranceThemeTransition（错开入场）与 RepositionThemeTransition，而不是硬切。
+    /// 只保留当前视图，入场动效由各内容区域分别处理。
     /// </summary>
     private void SetView(string name)
     {
+        SourceButton.IsEnabled = name == "page";
+        if (_compact == true) Nav.IsPaneOpen = false;
         _view = name;
         if (name != "page") Nav.SelectedItem = null;
         FrameworkElement target = name switch
         {
-            "results" => ResultsScroll,
+            "results" => ResultsHost,
             "page" => PageHost,
             _ => HomeScroll,
         };
@@ -187,6 +216,7 @@ public sealed partial class MainWindow : Window
         ViewHost.Children.Clear();
         target.Visibility = Visibility.Visible;
         ViewHost.Children.Add(target);
+        if (name == "page") AnimateIn(new[] { PageTitle }, 1);
     }
 
     /* ---------------- 首页 ---------------- */
@@ -194,6 +224,9 @@ public sealed partial class MainWindow : Window
     {
         SetView("home");
         HomePanel.Children.Clear();
+        _currentPage = null;
+        _filter = 0;
+        _history.Clear();
 
         /* 作者 / 概览卡片 */
         var hero = new Border
@@ -201,7 +234,7 @@ public sealed partial class MainWindow : Window
             Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
             BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(22, 18, 22, 20),
         };
         var heroPanel = new StackPanel { Spacing = 10 };
@@ -209,12 +242,12 @@ public sealed partial class MainWindow : Window
         {
             Text = "Ren'Py 文档查询",
             FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"),
-            FontSize = 30,
+            FontSize = 26,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         heroPanel.Children.Add(new TextBlock
         {
-            Text = "离线中英文 Ren'Py 文档 · 字符级模糊搜索 · WinUI 3 原生界面",
+            Text = "离线中英文 Ren'Py 文档 · 字符级模糊搜索",
             Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
             TextWrapping = TextWrapping.Wrap,
         });
@@ -224,20 +257,45 @@ public sealed partial class MainWindow : Window
         chipRow.Children.Add(Chip("英文 " + _meta.EnPages + " 页" + (string.IsNullOrEmpty(_meta.EnVersion) ? "" : " · v" + _meta.EnVersion)));
         heroPanel.Children.Add(chipRow);
 
-        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-        var searchBtn = new Button { Content = "搜索文档", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-        searchBtn.Click += (_, _) => SearchBox.Focus(FocusState.Programmatic);
-        var updateBtn = new Button { Content = "检查更新" };
-        updateBtn.Click += async (_, _) => await CheckUpdatesAsync();
-        var repoBtn = new Button { Content = "GitHub 仓库" };
-        repoBtn.Click += (_, _) => OpenExternal("https://github.com/Q-C-awa/RenpyDocFinder");
-        btnRow.Children.Add(searchBtn);
-        btnRow.Children.Add(updateBtn);
-        btnRow.Children.Add(repoBtn);
-        heroPanel.Children.Add(btnRow);
-        hero.Child = heroPanel;
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        void Link(string name, string url)
+        {
+            var link = new HyperlinkButton { Content = name, Padding = new Thickness(0, 4, 6, 4) };
+            link.Click += (_, _) => OpenExternal(url);
+            links.Children.Add(link);
+        }
+        Link("GitHub 仓库", "https://github.com/Q-C-awa/RenpyDocFinder");
+        Link("README 原文", "https://github.com/Q-C-awa/RenpyDocFinder/blob/main/" + (_lang == "zh" ? "README.zh-CN.md" : "README.md"));
+        heroPanel.Children.Add(links);
+        var avatar = new Button { Content = "QC", FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            CornerRadius = new CornerRadius(34), Width = 68, Height = 68, VerticalAlignment = VerticalAlignment.Top,
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        avatar.Click += (_, _) => OpenExternal("https://github.com/Q-C-awa");
+        var actions = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        var search = new Button { Content = "搜索文档", Padding = new Thickness(20, 9, 20, 9), CornerRadius = new CornerRadius(22),
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        search.Click += (_, _) => SearchBox.Focus(FocusState.Programmatic);
+        var update = new Button { Content = "检查更新", Padding = search.Padding, CornerRadius = search.CornerRadius };
+        update.Click += OnCheckUpdate;
+        actions.Children.Add(search);
+        actions.Children.Add(update);
+        var layout = new Grid { ColumnSpacing = 20 };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new ColumnDefinition());
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(heroPanel, 1);
+        Grid.SetColumn(actions, 2);
+        layout.Children.Add(avatar);
+        layout.Children.Add(heroPanel);
+        layout.Children.Add(actions);
+        layout.SizeChanged += (_, e) =>
+        {
+            avatar.Visibility = e.NewSize.Width >= 490 ? Visibility.Visible : Visibility.Collapsed;
+            actions.Visibility = e.NewSize.Width >= 620 ? Visibility.Visible : Visibility.Collapsed;
+            chipRow.Visibility = e.NewSize.Width >= 380 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        hero.Child = layout;
         HomePanel.Children.Add(hero);
-        AnimateIn(new UIElement[] { hero }, 1);
 
         /* 文档索引：直接用 index 页的正文（和网页端同一份数据） */
         var indexPage = _lib.Page(_lang, "index");
@@ -251,7 +309,7 @@ public sealed partial class MainWindow : Window
                     Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
                     BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
+                    CornerRadius = new CornerRadius(16),
                     Padding = new Thickness(20, 14, 20, 8),
                 };
                 var box = new StackPanel { Spacing = 2 };
@@ -272,9 +330,39 @@ public sealed partial class MainWindow : Window
                 box.Children.Add(DocRenderer.Render(html, ctx));
                 card.Child = box;
                 HomePanel.Children.Add(card);
-                AnimateIn(new UIElement[] { card }, 1);
             }
         }
+        AddReadme();
+        AnimateIn(HomePanel.Children, 3, 32);
+    }
+
+    private void AddReadme()
+    {
+        var raw = JsData.ReadReadmeRaw();
+        if (raw == null || raw.IndexOf('{') < 0) return;
+        try
+        {
+            var json = System.Text.Json.Nodes.JsonNode.Parse(raw[raw.IndexOf('{')..].Trim().TrimEnd(';'));
+            var md = json?[_lang]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(md)) return;
+            var preview = new TextBlock { Text = md, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true,
+                MaxLines = 6, LineHeight = 23, TextTrimming = TextTrimming.CharacterEllipsis };
+            var toggle = new Button { Content = "展开全部", CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Right };
+            toggle.Click += (_, _) =>
+            {
+                preview.MaxLines = preview.MaxLines == 0 ? 6 : 0;
+                toggle.Content = preview.MaxLines == 0 ? "收起" : "展开全部";
+            };
+            var header = new Grid();
+            header.Children.Add(new TextBlock { Text = "README 预览", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            header.Children.Add(toggle);
+            var body = new StackPanel { Spacing = 12 };
+            body.Children.Add(header);
+            body.Children.Add(preview);
+            HomePanel.Children.Add(new Border { Child = body, Padding = new Thickness(20), CornerRadius = new CornerRadius(16),
+                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"] });
+        }
+        catch (System.Text.Json.JsonException) { Toast("README 预览数据不可用"); }
     }
 
     private static Border Chip(string text) => new()
@@ -282,7 +370,7 @@ public sealed partial class MainWindow : Window
         Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
         BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(4),
+        CornerRadius = new CornerRadius(16),
         Padding = new Thickness(9, 3, 9, 4),
         Child = new TextBlock { Text = text, FontSize = 12.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] },
     };
@@ -315,8 +403,38 @@ public sealed partial class MainWindow : Window
         return idx;
     }
 
+    private int _filter;
+    private static int TermGroup(string kind) => kind switch
+    {
+        "var" or "data" or "define" or "default" or "envvar" or "option" => 2,
+        "label" => 3,
+        _ => 1,
+    };
+
+    private void BuildFilters()
+    {
+        foreach (var name in new[] { "全部", "API 条目", "变量", "标签", "正文" })
+        {
+            int index = Filters.Children.Count;
+            var button = new Button { Content = name, CornerRadius = new CornerRadius(18), Padding = new Thickness(15, 6, 15, 6) };
+            button.Click += (_, _) =>
+            {
+                if (_filter == index) return;
+                _filter = index;
+                RunSearch(SearchBox.Text);
+            };
+            Filters.Children.Add(button);
+        }
+    }
+
+    private static void SelectChip(Button chip, bool active)
+    {
+        chip.Style = (Style)Application.Current.Resources[active ? "AccentButtonStyle" : "DefaultButtonStyle"];
+    }
+
     private void RunSearch(string q)
     {
+        _searchTimer?.Stop();
         q = (q ?? "").Trim();
         if (q.Length == 0)
         {
@@ -325,6 +443,13 @@ public sealed partial class MainWindow : Window
         }
         var idx = Index(_lang);
         var outcome = SearchEngine.Search(idx, q);
+        if (_filter != 0)
+        {
+            outcome.Terms.RemoveAll(hit => TermGroup(hit.Entry.Kind) != _filter);
+            if (_filter != 4) outcome.Pages.Clear();
+        }
+        for (int i = 0; i < Filters.Children.Count; i++) SelectChip((Button)Filters.Children[i], _filter == i);
+        ResultsScroll.ChangeView(null, 0, null, true);
         var tokens = new List<SearchToken>();
         foreach (var group in q.Split('|'))
             tokens.AddRange(SearchEngine.Tokenize(group.Trim()));
@@ -367,7 +492,7 @@ public sealed partial class MainWindow : Window
                 "查看定义");
             var slug = e.Page.Slug;
             var anchor = e.Term.Id;
-            card.PointerPressed += (_, _) =>
+            card.Tapped += (_, _) =>
             {
                 PrepareTitleAnimation(card);
                 OpenPage(slug, anchor, true);
@@ -384,7 +509,7 @@ public sealed partial class MainWindow : Window
                 var card = ResultCard("章节", ph.Page.Title, ph.Page.Title + "  ›  " + sec.Sec.Title, snippet, marks, "查看");
                 var slug = ph.Page.Slug;
                 var anchor = sec.Sec.Id;
-                card.PointerPressed += (_, _) =>
+                card.Tapped += (_, _) =>
                 {
                     PrepareTitleAnimation(card);
                     OpenPage(slug, anchor, true);
@@ -406,7 +531,7 @@ public sealed partial class MainWindow : Window
         head.Children.Add(new Border
         {
             Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(7, 2, 7, 3),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
@@ -418,7 +543,7 @@ public sealed partial class MainWindow : Window
         });
         var titleText = new TextBlock
         {
-            Text = title,
+            Text = CleanTitle(title),
             FontSize = 15,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -465,7 +590,7 @@ public sealed partial class MainWindow : Window
         }
         panel.Children.Add(new TextBlock
         {
-            Text = action + "  ›",
+            Text = action,
             FontSize = 12.5,
             Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
         });
@@ -475,7 +600,7 @@ public sealed partial class MainWindow : Window
             Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
             BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(16, 12, 16, 13),
             Child = panel,
         };
@@ -486,12 +611,15 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// 列表入场：用 Composition 逐项做「上浮 + 淡入 + Fluent 缓动」，节拍由自己控制
-    /// （最多错开 14 项，步进 26ms，总时长不会拖长）。
+    /// （默认错开前 6 项，步进 18ms，总时长不会拖长）。
     /// </summary>
-    private static void AnimateIn(IEnumerable<UIElement> items, int max = 14, int stepMs = 26, float rise = 16f)
+    private static bool MotionEnabled => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+
+    private static void AnimateIn(IEnumerable<UIElement> items, int max = 6, int stepMs = 18, float rise = 10f)
     {
         try
         {
+            if (!MotionEnabled) return;
             var i = 0;
             foreach (var item in items)
             {
@@ -500,20 +628,22 @@ public sealed partial class MainWindow : Window
                 Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(fe, true);
                 var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(fe);
                 var comp = visual.Compositor;
-                var ease = comp.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0f, 0f), new System.Numerics.Vector2(0f, 1f));
+                var ease = comp.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(.22f, 1f), new System.Numerics.Vector2(.36f, 1f));
 
                 var move = comp.CreateVector3KeyFrameAnimation();
                 move.InsertKeyFrame(0f, new System.Numerics.Vector3(0, rise, 0));
                 move.InsertKeyFrame(1f, new System.Numerics.Vector3(0, 0, 0), ease);
                 move.DelayTime = TimeSpan.FromMilliseconds(i * stepMs);
-                move.Duration = TimeSpan.FromMilliseconds(300);
+                move.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
+                move.Duration = TimeSpan.FromMilliseconds(320);
                 visual.StartAnimation("Translation", move);
 
                 var fade = comp.CreateScalarKeyFrameAnimation();
                 fade.InsertKeyFrame(0f, 0f);
                 fade.InsertKeyFrame(1f, 1f, ease);
                 fade.DelayTime = TimeSpan.FromMilliseconds(i * stepMs);
-                fade.Duration = TimeSpan.FromMilliseconds(260);
+                fade.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
+                fade.Duration = TimeSpan.FromMilliseconds(220);
                 visual.StartAnimation("Opacity", fade);
                 i++;
             }
@@ -527,6 +657,7 @@ public sealed partial class MainWindow : Window
         try
         {
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(card, true);
+            if (!MotionEnabled) return;
             card.Shadow = new ThemeShadow();
             var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(card);
             var comp = visual.Compositor;
@@ -544,7 +675,7 @@ public sealed partial class MainWindow : Window
                 visual.StartAnimation("Scale", sc);
             }
 
-            visual.CenterPoint = new System.Numerics.Vector3(0, 0, 0);
+            card.SizeChanged += (_, e) => visual.CenterPoint = new System.Numerics.Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
             card.PointerEntered += (_, _) =>
             {
                 Animate(14f, 1.0f, 150);
@@ -609,9 +740,10 @@ public sealed partial class MainWindow : Window
         _currentPage = page;
         SetView("page");
         BackButton.Visibility = Visibility.Visible;
-        PageTitle.Text = (_lang == "zh" ? "中文" : "EN") + " · " + page.Title;
+        PageTitle.Text = (_lang == "zh" ? "中文" : "EN") + " · " + CleanTitle(page.Title);
 
         /* 目录芯片 */
+        _activeChip = null;
         TocPanel.Children.Clear();
         var tocChips = new List<UIElement>();
         RenderContext ctx = new()
@@ -627,30 +759,31 @@ public sealed partial class MainWindow : Window
         };
         _renderCtx = ctx;
 
-        foreach (var sec in page.Sections.Take(42))
+        foreach (var sec in page.Sections)
         {
             if (string.IsNullOrEmpty(sec.Id)) continue;
             var id = sec.Id;
             var chip = new Button
             {
-                Content = new TextBlock { Text = string.IsNullOrEmpty(sec.Title) ? sec.Id : sec.Title, FontSize = 12.5 },
+                Content = new TextBlock { Text = CleanTitle(string.IsNullOrEmpty(sec.Title) ? sec.Id : sec.Title), FontSize = 12.5 },
                 Padding = new Thickness(10, 4, 10, 5),
-                CornerRadius = new CornerRadius(4),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Tag = id,
+                BorderThickness = new Thickness(0),
             };
             chip.Click += (_, _) => JumpToAnchor(id);
             TocPanel.Children.Add(chip);
             tocChips.Add(chip);
         }
-        AnimateIn(tocChips, 14, 24, 10f);
+        TocScroll.Visibility = tocChips.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        TocScroll.ChangeView(0, null, null, true);
+        AnimateIn(tocChips, 6, 16, 6f);
 
         DocPanel.Children.Clear();
         var body = DocRenderer.Render(html, ctx);
         body.Spacing = 0;
         DocPanel.Children.Add(body);
-        AnimateIn(new UIElement[] { body }, 1);
+        AnimateIn(body.Children, 5, 20);
 
         /* 上一页 / 下一页 */
         var navBar = BuildPrevNext(page.Slug);
@@ -668,7 +801,12 @@ public sealed partial class MainWindow : Window
             }
         }
         catch { /* 连通动画失败不影响打开页面 */ }
-        if (anchor != null) DispatcherQueue.TryEnqueue(() => JumpToAnchor(anchor));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_renderCtx != ctx || _view != "page") return;
+            if (anchor != null) JumpToAnchor(anchor);
+            UpdateActiveSection();
+        });
     }
 
     private FrameworkElement? BuildPrevNext(string slug)
@@ -686,7 +824,7 @@ public sealed partial class MainWindow : Window
             panel.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"] });
             panel.Children.Add(new TextBlock
             {
-                Text = title,
+                Text = CleanTitle(title),
                 FontSize = 14.5,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = right ? TextAlignment.Right : TextAlignment.Left,
@@ -694,7 +832,8 @@ public sealed partial class MainWindow : Window
             var btn = new Button
             {
                 Content = panel,
-                HorizontalAlignment = right ? HorizontalAlignment.Stretch : HorizontalAlignment.Stretch,
+                CornerRadius = new CornerRadius(16),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                 Padding = new Thickness(14, 10, 14, 11),
                 Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
@@ -708,14 +847,14 @@ public sealed partial class MainWindow : Window
         if (i > 0)
         {
             var prev = flat[i - 1];
-            var card = NavCard(PageTitleOf(prev), "‹ 上一页", prev, false);
+            var card = NavCard(PageTitleOf(prev), "上一页", prev, false);
             Grid.SetColumn(card, 0);
             row.Children.Add(card);
         }
         if (i < flat.Count - 1)
         {
             var next = flat[i + 1];
-            var card = NavCard(PageTitleOf(next), "下一页 ›", next, true);
+            var card = NavCard(PageTitleOf(next), "下一页", next, true);
             Grid.SetColumn(card, 1);
             row.Children.Add(card);
         }
@@ -728,16 +867,36 @@ public sealed partial class MainWindow : Window
         return p == null ? slug : (string.IsNullOrEmpty(p.Title) ? p.Slug : p.Title);
     }
 
+    private Button? _activeChip;
+    private void UpdateActiveSection()
+    {
+        if (_view != "page" || _renderCtx == null || !DocPanel.IsLoaded) return;
+        Button? current = null;
+        foreach (var chip in TocPanel.Children.OfType<Button>())
+        {
+            if (chip.Tag is not string id || !_renderCtx.Anchors.TryGetValue(id, out var target) || !target.IsLoaded) continue;
+            current ??= chip;
+            var y = target.TransformToVisual(DocScroll).TransformPoint(default).Y;
+            if (y > DocScroll.ViewportHeight * .1 + 8) break;
+            current = chip;
+        }
+        if (current == null || current == _activeChip) return;
+        if (_activeChip != null) SelectChip(_activeChip, false);
+        _activeChip = current;
+        SelectChip(current, true);
+        current.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = MotionEnabled });
+    }
+
     private void JumpToAnchor(string? anchor)
     {
         if (string.IsNullOrEmpty(anchor) || _renderCtx == null) return;
         if (!_renderCtx.Anchors.TryGetValue(anchor, out var target)) return;
         target.StartBringIntoView(new BringIntoViewOptions
         {
-            AnimationDesired = true,
+            AnimationDesired = MotionEnabled,
             VerticalAlignmentRatio = 0.08,
         });
-        if (_renderCtx.Flash.TryGetValue(anchor, out var overlay)) FlashOverlay(overlay);
+        if (MotionEnabled && _renderCtx.Flash.TryGetValue(anchor, out var overlay)) FlashOverlay(overlay);
     }
 
     private static void FlashOverlay(FrameworkElement overlay)
@@ -759,7 +918,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            if (card.Tag is UIElement src)
+            if (MotionEnabled && card.Tag is UIElement src)
                 ConnectedAnimationService.GetForCurrentView().PrepareToAnimate("docTitle", src);
         }
         catch { /* 不支持就跳过 */ }
@@ -921,7 +1080,7 @@ public sealed partial class MainWindow : Window
         var active = ViewHost.Children.Count == 0
             ? "(空)"
             : ViewHost.Children[0] == HomeScroll ? "home"
-            : ViewHost.Children[0] == ResultsScroll ? "results"
+            : ViewHost.Children[0] == ResultsHost ? "results"
             : ViewHost.Children[0] == PageHost ? "page" : "?";
         return "view=" + _view + " | ViewHost 子节点=" + ViewHost.Children.Count + " (" + active + ")" +
                " | 首页块=" + HomePanel.Children.Count +
