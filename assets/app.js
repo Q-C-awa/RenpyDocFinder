@@ -1315,6 +1315,7 @@
 
   function showView(name) {
     cancelAnchorScroll()
+    stopTocSlide()
     state.mode = name
     els.viewHome.hidden = name !== 'home'
     els.viewResults.hidden = name !== 'results'
@@ -1910,6 +1911,42 @@
      判定线 = 文档区顶部 + 标题栏 + 章节栏 + 余量：
      跳转后目标标题正好停在“标题栏+章节栏”下方，若不含章节栏高度就会误判成上一个章节 */
   var tocTargets = [], activeToc = null
+  // 滚轮与章节自动居中共用一个动画，保留小数位避免低速滑动卡在整像素。
+  var tocSlide = null
+  function stopTocSlide() {
+    if (tocSlide) cancelAnimationFrame(tocSlide.frame)
+    tocSlide = null
+  }
+  function slideToc(target, byWheel) {
+    var bar = els.pageToc
+    target = Math.max(0, Math.min(target, bar.scrollWidth - bar.clientWidth))
+    if (motionPreference.matches || document.hidden) {
+      stopTocSlide()
+      bar.scrollLeft = target
+      return
+    }
+    if (tocSlide) {
+      tocSlide.target = target
+      tocSlide.byWheel = byWheel
+      return
+    }
+    if (bar.scrollLeft === target) return
+    var slide = tocSlide = { x: bar.scrollLeft, target: target, byWheel: byWheel, last: performance.now() }
+    function step(now) {
+      var dt = Math.max(0, now - slide.last)
+      slide.last = now
+      slide.x += (slide.target - slide.x) * (1 - Math.exp(-dt / (slide.byWheel ? 55 : 70)))
+      if (Math.abs(slide.target - slide.x) < .5 || motionPreference.matches) {
+        bar.scrollLeft = slide.target
+        tocSlide = null
+        return
+      }
+      bar.scrollLeft = slide.x
+      slide.frame = requestAnimationFrame(step)
+    }
+    slide.frame = requestAnimationFrame(step)
+  }
+
   function selectToc(chip) {
     if (chip === activeToc) return
     if (activeToc) activeToc.classList.remove('active')
@@ -1919,8 +1956,7 @@
     var bar = els.pageToc
     var left = chip.offsetLeft - bar.scrollLeft
     if (left < 12 || left + chip.offsetWidth > bar.clientWidth - 12) {
-      bar.scrollTo({ left: chip.offsetLeft + (chip.offsetWidth - bar.clientWidth) / 2,
-        behavior: motionPreference.matches ? 'auto' : 'smooth' })
+      slideToc(chip.offsetLeft + (chip.offsetWidth - bar.clientWidth) / 2, false)
     }
   }
 
@@ -2722,6 +2758,7 @@
     els.pageBody.addEventListener('click', docClick)
 
     // 指针停在词条栏时，滚轮只横向浏览目录，到达两端也不带动正文。
+    els.pageToc.addEventListener('pointerdown', stopTocSlide, { passive: true })
     els.pageToc.addEventListener('wheel', function (e) {
       if (e.ctrlKey || e.metaKey) return
       var bar = els.pageToc
@@ -2730,7 +2767,9 @@
       e.preventDefault()
       e.stopPropagation()
       var unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? bar.clientWidth : 1
-      bar.scrollLeft += delta * unit
+      // 同向连续滚动累加距离，反向时丢弃尚未滑完的距离。
+      var accumulate = tocSlide && tocSlide.byWheel && (tocSlide.target - tocSlide.x) * delta > 0
+      slideToc((accumulate ? tocSlide.target : bar.scrollLeft) + delta * unit, true)
     }, { passive: false })
 
     var tocRaf = 0
