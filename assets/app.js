@@ -100,13 +100,19 @@
     tryNext()
   }
 
+  // 裁切而非横向缩放，避免小进度时圆角被压扁。
+  function paintProgress(element, value) {
+    var remaining = 100 - Math.min(100, Math.max(0, value))
+    element.style.clipPath = 'inset(0 ' + remaining + '% 0 0 round 999px)'
+  }
+
   var syncInProgress = false
   function setProgress(on, pct) {
     if (syncInProgress) return
     var pb = $('#progressBar')
     if (!on) { pb.classList.remove('on', 'syncing'); return }
     pb.classList.add('on')
-    pb.querySelector('.progress-inner').style.transform = 'scaleX(' + (pct || 8) / 100 + ')'
+    paintProgress(pb.querySelector('.progress-inner'), pct == null ? 8 : pct)
   }
 
   var CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
@@ -2155,9 +2161,8 @@
 
     function paint(value) {
       current = value
-      var scale = 'scaleX(' + value / 100 + ')'
-      fill.style.transform = scale
-      line.style.transform = scale
+      paintProgress(fill, value)
+      paintProgress(line, value)
       var percent = value === 100 ? 100 : Math.min(99, Math.round(value))
       if (percent === shown) return
       shown = percent

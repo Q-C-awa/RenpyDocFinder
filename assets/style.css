@@ -1289,26 +1289,23 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 
 .progress {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 4px;
   z-index: 100;
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--trans-fast);
 }
 .progress.on { opacity: 1; }
-.progress.syncing .progress-inner { transition: none; }
-.progress-inner {
+.progress-inner, .dlg-progress-fill {
   height: 100%;
-  transform: scaleX(0);
-  transform-origin: left center;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(90deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 55%, var(--mi-soft)));
-  transition: transform var(--spring);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--md-primary) 55%, transparent);
+  border-radius: 999px;
+  clip-path: inset(0 100% 0 0 round 999px);
+  background: linear-gradient(100deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 42%, var(--mi-soft)));
 }
+.progress:not(.syncing) .progress-inner { transition: clip-path var(--spring); }
 
 /* ============ 更新询问对话框（Miuix DialogMotion） ============ */
 .dlg-scrim {
@@ -1390,53 +1387,55 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .dialog-status { margin-top: 12px; font-size: 13px; color: var(--md-on-surface-variant); min-height: 18px; }
 
 /* 更新进度条：对话框内真实进度（下载 → 重建索引 → 写入本地） */
-.dlg-progress { margin: 16px 0 2px; }
+.dlg-progress { margin: 18px 0 4px; }
 .dlg-progress-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   font-size: 13px;
-  color: var(--md-on-surface-variant);
-  margin-bottom: 8px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+  margin-bottom: 10px;
 }
 .dlg-progress-head b {
   flex: none;
   min-width: 4ch;
-  text-align: right;
+  padding: 3px 10px;
+  border-radius: 999px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--mi-accent-text);
-  transition: color var(--trans-fast);
+  background: var(--md-tertiary-container);
+  transition: color var(--trans-fast), background-color var(--trans-fast);
 }
 .dlg-progress-track {
-  height: 9px;
+  height: 12px;
   border-radius: 999px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-high));
+  background: color-mix(in srgb, var(--md-primary) 10%, var(--md-surface-container-high));
+  box-shadow: inset 0 1px 2px var(--md-shadow);
 }
 .dlg-progress-fill {
   position: relative;
   display: block;
-  height: 100%;
   overflow: hidden;
-  border-radius: inherit;
-  transform-origin: left center;
-  transform: scaleX(0);
-  background: linear-gradient(90deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 52%, var(--mi-soft)));
+  box-shadow: inset 0 1px rgba(255,255,255,.18);
 }
 @media (prefers-reduced-motion: no-preference) {
   .dlg-progress:not(.done):not(.failed) .dlg-progress-fill::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .34), transparent 75%);
-    animation: dlg-shine 1.3s ease-in-out infinite;
+    background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.32) 50%, transparent 70%);
+    animation: dlg-shine 1.8s ease-in-out infinite;
   }
 }
-.dlg-progress.done .dlg-progress-fill { background: var(--md-primary); }
+.dlg-progress.done .dlg-progress-head b { background: var(--md-admon-tip); color: var(--mi-ok); }
+.dlg-progress.done .dlg-progress-fill { background: var(--mi-ok); }
 .dlg-progress.failed .dlg-progress-fill { background: var(--md-error); }
-.dlg-progress.failed .dlg-progress-head b { color: var(--md-error); }
+.dlg-progress.failed .dlg-progress-head b { background: var(--md-error-container); color: var(--md-error); }
 @keyframes dlg-shine {
   from { transform: translateX(-80%); }
   to { transform: translateX(80%); }
