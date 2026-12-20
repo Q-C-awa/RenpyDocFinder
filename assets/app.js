@@ -1501,7 +1501,48 @@
     closeSidebarMobile()
   }
 
-  function renderPage(page, lang, anchor) {
+  // 以吸顶栏下沿为阅读线，记录词条与章节位置。中英文分页长度往往不同。
+  function readingMarks() {
+    var sc = els.scroller
+    var origin = sc.getBoundingClientRect().top + stickyOffset() - sc.scrollTop
+    var marks = new Map()
+    els.pageBody.querySelectorAll('dt[id], h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]').forEach(function (el) {
+      // Sphinx 给英文变量、属性附加类型前缀，中文 RST 通常直接使用名字。
+      var id = el.tagName === 'DT' ? el.id.replace(/^(?:var|style-property|transform-property)-/, '') : el.id
+      var key = (el.tagName === 'DT' ? 'term:' : 'section:') + id
+      if (id && !marks.has(key)) marks.set(key, el.getBoundingClientRect().top - origin)
+    })
+    return marks
+  }
+  function captureReading() {
+    var sc = els.scroller
+    return { top: sc.scrollTop, end: sc.scrollHeight - sc.clientHeight, marks: readingMarks() }
+  }
+  function restoreReading(saved) {
+    var sc = els.scroller
+    if (!saved.top || !saved.end) return
+    var end = sc.scrollHeight - sc.clientHeight
+    if (saved.top >= saved.end - 1) { sc.scrollTop = end; return }
+    var marks = readingMarks()
+    var left = 0, right = saved.end, start = 0, finish = end
+    // 仅用两版共有的锚点插值；找不到匹配时自然退回整页进度。
+    saved.marks.forEach(function (pos, id) {
+      if (!marks.has(id)) return
+      var dest = marks.get(id)
+      if (pos <= saved.top + 1 && pos > left && pos < saved.end) {
+        left = pos
+        start = dest
+      } else if (pos > saved.top + 1 && pos < right) {
+        right = pos
+        finish = dest
+      }
+    })
+    if (finish < start) { right = saved.end; finish = end }
+    sc.scrollTop = start + Math.max(0, saved.top - left) / (right - left) * (finish - start)
+    updateActiveToc(true)
+  }
+
+  function renderPage(page, lang, anchor, reading) {
     if (!page.html) {
       /* 正文层按需加载（语言切换、返回上一页等入口统一走这里） */
       setProgress(true, 30)
@@ -1547,7 +1588,8 @@
     })
     playMotion(els.pageTitle, [{ opacity: .4, translate: '8px 0' }, { opacity: 1, translate: '0 0' }], 220)
     if (els.pageBody._motion) els.pageBody._motion.cancel()
-    if (!anchor) playMotion(els.pageBody, [{ opacity: .5, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 280)
+    if (reading) restoreReading(reading)
+    else if (!anchor) playMotion(els.pageBody, [{ opacity: .5, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 280)
     requestAnimationFrame(function () { updateActiveToc() })
     els.pageBody.querySelectorAll('.nav-btn').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2170,6 +2212,33 @@
   }
 
   /* ---------------- 语言切换 ---------------- */
+  function switchPageLanguage(lang) {
+    var current = state.current
+    var slug = current.slug
+    if (current.lang === lang) return
+    cancelAnchorScroll()
+    function stillHere() {
+      return state.mode === 'page' && state.current === current && state.lang === lang
+    }
+    // 首次切换可能需要异步加载另一语言，保留原正文直到新页面可用。
+    ensureLang(lang).then(function () {
+      if (!stillHere()) return
+      var page = pageOf(lang, slug)
+      if (!page) {
+        toast('当前页面暂无' + (lang === 'zh' ? '中文' : '英文') + '版，保留当前阅读位置')
+        return
+      }
+      return ensurePageHtml(page, lang).then(function (ok) {
+        if (!stillHere()) return
+        if (!ok) { pageHtmlMissing(); return }
+        var reading = captureReading()
+        state.current = { slug: slug, lang: lang }
+        renderPage(page, lang, null, reading)
+      })
+    }).catch(function (err) {
+      if (stillHere()) toast('切换文档失败：' + esc(err && err.message ? err.message : err), 5000)
+    })
+  }
   function setLang(lang, skipToast) {
     if (state.lang === lang) return
     state.lang = lang
@@ -2177,21 +2246,7 @@
     updateLangSeg()
     renderSidebar()
     if (state.mode === 'page' && state.current) {
-      var page = pageOf(lang, state.current.slug)
-      if (page) {
-        state.current = { slug: state.current.slug, lang: lang }
-        renderPage(page, lang, null)
-      } else {
-        var other = lang === 'zh' ? 'en' : 'zh'
-        var p2 = pageOf(other, state.current.slug)
-        if (p2) {
-          state.current = { slug: state.current.slug, lang: other }
-          renderPage(p2, other, null)
-          toast('当前页面暂无' + (lang === 'zh' ? '中文' : '英文') + '版，继续显示' + (other === 'zh' ? '中文' : '英文'), 3600)
-        } else {
-          goHome()
-        }
-      }
+      switchPageLanguage(lang)
     } else if (state.mode === 'home') {
       renderHome()
     } else if (state.mode === 'results' && state.query.trim()) {
