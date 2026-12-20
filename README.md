@@ -59,7 +59,7 @@ Shortcuts: `/` or `Ctrl+K` search, `Up`/`Down` select, `Enter` open, `Esc` back,
 
 ## Quick start
 
-Windows desktop app (WinUI 3):
+On Windows, run `python python/app.py` or `npm start` from the repository root to launch WinUI 3. To run the native app directly:
 
     winui\publish\win-x64\RenpyDocFinder.exe
 

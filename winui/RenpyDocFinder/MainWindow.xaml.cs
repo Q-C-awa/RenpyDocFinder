@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window
         _searchTimer.Tick += (_, _) => RunSearch(_pendingQuery);
 
         LoadEverything();
-        Closed += (_, _) => { try { Process.GetCurrentProcess().Kill(); } catch { } };
+        Closed += (_, _) => _searchTimer.Stop();
 
         /* 命令行 --selftest：跑一遍数据 / 搜索 / 渲染自检并退出 */
         if (Environment.GetCommandLineArgs().Any(a => a == "--selftest"))
@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(() =>
             {
                 try { SelfTest.Run(this); } catch (Exception ex) { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "selftest.txt"), "自检失败：" + ex); }
-                try { Process.GetCurrentProcess().Kill(); } catch { }
+                Close();
             });
         }
     }
@@ -100,7 +100,8 @@ public sealed partial class MainWindow : Window
             _lib.LoadMeta();
             _meta = _lib.Meta;
             _lang = "zh";
-            ApplyTheme("auto");
+            SyncLangBar();
+            ApplyTheme(Application.Current.RequestedTheme == ApplicationTheme.Dark ? "dark" : "light");
             BuildNav();
             UpdateStatusBar();
             ViewHost.Children.Clear();
@@ -135,7 +136,8 @@ public sealed partial class MainWindow : Window
                 total++;
                 Nav.MenuItems.Add(new NavigationViewItem
                 {
-                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug ? it.Slug : it.Title,
+                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
+                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title,
                     Tag = it.Slug,
                     Icon = new SymbolIcon(Symbol.Document),
                 });
@@ -149,7 +151,8 @@ public sealed partial class MainWindow : Window
                 total++;
                 Nav.MenuItems.Add(new NavigationViewItem
                 {
-                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug ? it.Slug : it.Title,
+                    Content = string.IsNullOrEmpty(it.Title) || it.Title == it.Slug
+                        ? _lib.Page(_lang, it.Slug)?.Title ?? it.Slug : it.Title,
                     Tag = it.Slug,
                     Icon = new SymbolIcon(Symbol.Page),
                 });
@@ -160,7 +163,8 @@ public sealed partial class MainWindow : Window
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer is NavigationViewItem item && item.Tag is string slug && slug.Length > 0)
+        if (args.SelectedItemContainer is NavigationViewItem item && item.Tag is string slug && slug.Length > 0
+            && (_view != "page" || _currentPage?.Slug != slug))
             OpenPage(slug, null, true);
     }
 
@@ -172,6 +176,7 @@ public sealed partial class MainWindow : Window
     private void SetView(string name)
     {
         _view = name;
+        if (name != "page") Nav.SelectedItem = null;
         FrameworkElement target = name switch
         {
             "results" => ResultsScroll,
@@ -603,7 +608,7 @@ public sealed partial class MainWindow : Window
 
         _currentPage = page;
         SetView("page");
-        BackButton.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = Visibility.Visible;
         PageTitle.Text = (_lang == "zh" ? "中文" : "EN") + " · " + page.Title;
 
         /* 目录芯片 */
@@ -775,7 +780,7 @@ public sealed partial class MainWindow : Window
                 _currentPage = null;   /* 避免再次压栈 */
                 OpenPage(last.Slug, last.Anchor, false);
                 if (_currentPage == null) _currentPage = keep;
-                BackButton.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                BackButton.Visibility = Visibility.Visible;
                 return;
             }
         }

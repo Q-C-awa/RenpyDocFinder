@@ -18,7 +18,8 @@
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
             IsPaneToggleButtonVisible="True"
-            PaneDisplayMode="Left"
+            PaneDisplayMode="Auto"
+            ExpandedModeThresholdWidth="960"
             OpenPaneLength="284"
             CompactPaneLength="48"
             SelectionChanged="OnNavSelectionChanged">

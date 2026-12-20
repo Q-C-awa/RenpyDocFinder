@@ -6,7 +6,8 @@
   "author": "RenPyDoc Finder",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
+    "start": "node winui/start.mjs",
+    "start:electron": "electron .",
     "pack:dir": "electron-builder --win --dir",
     "dist": "electron-builder --win",
     "dist:win": "electron-builder --win",

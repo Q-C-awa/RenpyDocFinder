@@ -56,7 +56,7 @@ GitHub raw）。都找不到时页面会显示一条提示说明缺哪个文件�
 
 ## 快速开始
 
-电脑端（WinUI 3 原生应用）：
+在项目根目录运行 `python python/app.py` 或 `npm start`，Windows 下默认打开原生 WinUI 3 窗口。也可以直接运行：
 
     winui\publish\win-x64\RenpyDocFinder.exe
 
