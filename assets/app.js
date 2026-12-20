@@ -190,9 +190,22 @@
     state.theme = theme
     store.set('theme', theme)
   }
+  var motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }
+  function playMotion(node, frames, duration, delay) {
+    if (!node || !node.animate || motionPreference.matches) return
+    if (node._motion) node._motion.cancel()
+    node._motion = node.animate(frames, {
+      duration: duration, delay: delay || 0, fill: 'backwards', easing: 'cubic-bezier(.22,1,.36,1)'
+    })
+  }
+
   function toggleTheme() {
-    var next = state.theme === 'dark' ? 'light' : 'dark'
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
     applyTheme(next)
+    playMotion(els.btnTheme, [
+      { transform: 'rotate(-32deg) scale(.84)' },
+      { transform: 'rotate(0) scale(1)' }
+    ], 300)
     toast('已切换为' + (next === 'dark' ? '深色' : '浅色') + '主题')
   }
 
@@ -1175,19 +1188,42 @@
     var html = ''
     for (var i = 0; i < FILTERS.length; i++) {
       var f = FILTERS[i]
-      html += '<button class="chip' + (state.filter === f.id ? ' active' : '') + '" data-filter="' + f.id + '">' + esc(f.label) + '</button>'
+      var active = state.filter === f.id
+      html += '<button class="chip' + (active ? ' active' : '') + '" aria-pressed="' + active + '" data-filter="' + f.id + '">' + esc(f.label) + '</button>'
     }
     els.filterChips.innerHTML = html
+    var slider = document.createElement('span')
+    slider.className = 'filter-slider'
+    els.filterChips.appendChild(slider)
+    var selected = els.filterChips.querySelector('.active')
     els.filterChips.querySelectorAll('.chip').forEach(function (b) {
       b.addEventListener('click', function () {
+        if (b === selected) return
+        var old = selected
+        old.classList.remove('active')
+        old.setAttribute('aria-pressed', 'false')
+        selected = b
+        b.classList.add('active')
+        b.setAttribute('aria-pressed', 'true')
         state.filter = b.getAttribute('data-filter')
-        renderFilterChips()
-        if (state.query) renderResults(state.results)
+        if (state.query) renderResults(state.results, true)
+        // 仅在同一行平移；换行或缩放时不跨越其他按钮。
+        if (slider._motion) slider._motion.cancel()
+        if (old.offsetTop !== b.offsetTop || !b.offsetWidth || motionPreference.matches || !slider.animate) return
+        slider.style.left = b.offsetLeft + 'px'
+        slider.style.top = b.offsetTop + 'px'
+        slider.style.width = b.offsetWidth + 'px'
+        slider.style.height = b.offsetHeight + 'px'
+        playMotion(slider, [
+          { opacity: 1, transform: 'translateX(' + (old.offsetLeft - b.offsetLeft) + 'px) scaleX(' + (old.offsetWidth / b.offsetWidth) + ')' },
+          { opacity: 1, transform: 'none' }
+        ], 240)
       })
     })
   }
 
   function showView(name) {
+    cancelAnchorScroll()
     state.mode = name
     els.viewHome.hidden = name !== 'home'
     els.viewResults.hidden = name !== 'results'
@@ -1199,7 +1235,7 @@
     else window.scrollTo(0, 0)
   }
 
-  function renderResults(res) {
+  function renderResults(res, entering) {
     state.results = res || { termResults: [], pageResults: [], ms: 0 }
     var terms = state.results.termResults || []
     var pages = state.results.pageResults || []
@@ -1242,6 +1278,13 @@
     }
 
     els.resultsList.innerHTML = html
+    // 连续输入不反复淡入；切换筛选时只让首屏轻微落位。
+    if (entering) {
+      var cards = els.resultsList.children
+      for (var j = 0; j < Math.min(cards.length, 5); j++) {
+        playMotion(cards[j], [{ opacity: .35, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 245, j * 22)
+      }
+    }
     els.resultsCount.textContent = '共 ' + total + ' 条结果 · ' + (state.results.ms || 0) + ' ms · ' + (state.lang === 'zh' ? '中文' : 'EN') + ' 索引'
     els.emptyState.hidden = total > 0
     state.selected = total > 0 ? 0 : -1
@@ -1315,8 +1358,9 @@
     state.lastTokens = tokens
     var res = search(q, state.lang)
     state.baseMode = 'results'
+    var entering = state.mode !== 'results'
     showView('results')
-    renderResults(res)
+    renderResults(res, entering)
   }
 
   /* ---------------- 页面打开与导航 ---------------- */
@@ -1395,10 +1439,7 @@
     els.pageToc.querySelectorAll('.toc-chip').forEach(function (c) {
       c.addEventListener('click', function () {
         /* 立即高亮被点击的芯片，滚动结束后再按位置校正 */
-        els.pageToc.querySelectorAll('.toc-chip').forEach(function (o) { o.classList.toggle('active', o === c) })
-        if (c.scrollIntoView) {
-          try { c.scrollIntoView({ block: 'nearest', inline: 'center' }) } catch (e) { /* ignore */ }
-        }
+        selectToc(c)
         scrollToAnchor(c.getAttribute('data-anchor'))
       })
     })
@@ -1406,7 +1447,18 @@
     var navHtml = buildPageNav(lang, page.slug)
     els.pageBody.innerHTML = '<div class="doc-body">' + page.html + '</div>' + navHtml
     applyDocEnhance(els.pageBody)
-    setTimeout(updateActiveToc, 0)
+    activeToc = null
+    els.pageToc.scrollLeft = 0
+    tocTargets = []
+    els.pageToc.querySelectorAll('.toc-chip').forEach(function (chip) {
+      var id = chip.getAttribute('data-anchor')
+      var heading = els.pageBody.querySelector('[id="' + cssEscapeAttr(id) + '"]')
+      if (heading) tocTargets.push({ chip: chip, heading: heading })
+    })
+    playMotion(els.pageTitle, [{ opacity: .4, translate: '8px 0' }, { opacity: 1, translate: '0 0' }], 220)
+    if (els.pageBody._motion) els.pageBody._motion.cancel()
+    if (!anchor) playMotion(els.pageBody, [{ opacity: .5, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 280)
+    requestAnimationFrame(function () { updateActiveToc() })
     els.pageBody.querySelectorAll('.nav-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         openPage(b.getAttribute('data-nav-slug'), lang, null, true)
@@ -1414,7 +1466,7 @@
     })
     window.scrollTo({ top: 0 })
     if (anchor) {
-      setTimeout(function () { scrollToAnchor(anchor) }, 60)
+      anchorDelay = setTimeout(function () { scrollToAnchor(anchor) }, 60)
     }
   }
 
@@ -1693,17 +1745,23 @@
   }
 
   var tocJumpActive = false
+  var anchorFrame = 0, anchorDelay = 0
+  function cancelAnchorScroll() {
+    clearTimeout(anchorDelay)
+    cancelAnimationFrame(anchorFrame)
+    tocJumpActive = false
+  }
 
   /* 可控平滑滚动：滚完再回调（便于滚动结束后再播放高亮） */
   function smoothScrollTo(top, done) {
+    cancelAnchorScroll()
     var finish = function () { tocJumpActive = false; done() }
     tocJumpActive = true
     var sc = els.scroller
-    var reduce = false
-    try { reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { reduce = false }
+    var reduce = motionPreference.matches
     if (!sc) {
       try { window.scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' }) } catch (e) { window.scrollTo(0, top) }
-      setTimeout(finish, reduce ? 0 : 300)
+      anchorDelay = setTimeout(finish, reduce ? 0 : 300)
       return
     }
     var start = sc.scrollTop
@@ -1713,16 +1771,16 @@
       finish()
       return
     }
-    var duration = Math.min(700, Math.max(240, Math.abs(dist) * 0.45))
+    var duration = Math.min(460, 210 + Math.sqrt(Math.abs(dist)) * 4)
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now()
     function step(now) {
       var p = Math.min(1, (now - t0) / duration)
       var eased = 1 - Math.pow(1 - p, 3)
       sc.scrollTop = start + dist * eased
-      if (p < 1) requestAnimationFrame(step)
+      if (p < 1) anchorFrame = requestAnimationFrame(step)
       else { sc.scrollTop = top; finish() }
     }
-    requestAnimationFrame(step)
+    anchorFrame = requestAnimationFrame(step)
   }
 
   /* 播放定位高亮：标题只覆盖文字本身（内联包裹），其它元素整块淡染 */
@@ -1760,31 +1818,34 @@
   /* 根据当前滚动位置高亮对应章节芯片
      判定线 = 文档区顶部 + 标题栏 + 章节栏 + 余量：
      跳转后目标标题正好停在“标题栏+章节栏”下方，若不含章节栏高度就会误判成上一个章节 */
+  var tocTargets = [], activeToc = null
+  function selectToc(chip) {
+    if (chip === activeToc) return
+    if (activeToc) activeToc.classList.remove('active')
+    activeToc = chip
+    if (!chip) return
+    chip.classList.add('active')
+    var bar = els.pageToc
+    var left = chip.offsetLeft - bar.scrollLeft
+    if (left < 12 || left + chip.offsetWidth > bar.clientWidth - 12) {
+      bar.scrollTo({ left: chip.offsetLeft + (chip.offsetWidth - bar.clientWidth) / 2,
+        behavior: motionPreference.matches ? 'auto' : 'smooth' })
+    }
+  }
+
   function updateActiveToc(force) {
-    if (tocJumpActive && !force) return
-    var chips = els.pageToc.querySelectorAll('.toc-chip')
-    if (!chips.length || state.mode !== 'page') return
-    var box = els.scroller ? els.scroller.getBoundingClientRect().top : 0
-    var head = document.querySelector('.page-head')
-    var tocH = (els.pageToc && els.pageToc.offsetHeight) ? els.pageToc.offsetHeight : 44
-    var limit = box + ((head && head.offsetHeight) || 56) + tocH + 24
-    var best = null
-    for (var i = 0; i < chips.length; i++) {
-      var id = chips[i].getAttribute('data-anchor')
-      var el2 = els.pageBody.querySelector('[id="' + cssEscapeAttr(id) + '"]')
-      if (!el2) continue
-      if (el2.getBoundingClientRect().top <= limit) best = chips[i]
-      else break
-    }
-    /* 滚到底部时，最后一节可能无法越过判定线，这里直接选中最后一个 */
+    if (state.mode !== 'page' || !tocTargets.length || (tocJumpActive && !force)) return
     var sc = els.scroller
-    if (sc && sc.scrollHeight - (sc.scrollTop + sc.clientHeight) <= 4) {
-      best = chips[chips.length - 1]
+    var limit = (sc ? sc.getBoundingClientRect().top : 0) + stickyOffset() + 8
+    var best = tocTargets[0].chip
+    for (var i = 0; i < tocTargets.length; i++) {
+      if (tocTargets[i].heading.getBoundingClientRect().top > limit) break
+      best = tocTargets[i].chip
     }
-    for (var k = 0; k < chips.length; k++) chips[k].classList.toggle('active', chips[k] === best)
-    if (best && best.scrollIntoView) {
-      try { best.scrollIntoView({ block: 'nearest', inline: 'center' }) } catch (e) { /* ignore */ }
+    if (sc && sc.scrollHeight > sc.clientHeight && sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 4) {
+      best = tocTargets[tocTargets.length - 1].chip
     }
+    selectToc(best)
   }
 
   function scrollToAnchor(anchor) {
@@ -1809,7 +1870,7 @@
         }, 2700)
       })
     } else {
-      body.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      body.scrollIntoView({ behavior: motionPreference.matches ? 'auto' : 'smooth', block: 'start' })
     }
   }
 
@@ -1887,7 +1948,7 @@
     var filter = ''
     var html = ''
     var totalItems = 0
-    var animIndex = 0   /* 侧边目录项进场的错开序号（CSS 变量 --i） */
+    var animIndex = 0   /* 仅首屏前十个目录项错开入场 */
     for (var g = 0; g < groups.length; g++) {
       var group = groups[g]
       var items = Array.isArray(group.items) ? group.items : []
@@ -1905,8 +1966,9 @@
           else fallback = '<span class="n-fallback">—</span>'
         }
         var active = state.current && state.current.slug === item.slug ? ' active' : ''
-        var stagger = Math.min(animIndex++, 16)
-        itemsHtml += '<button class="nav-item' + active + '" data-slug="' + esc(item.slug) + '" style="--i:' + stagger + '">'
+        var stagger = animIndex++
+        var delay = stagger < 10 ? ' style="--i:' + stagger + '"' : ''
+        itemsHtml += '<button class="nav-item' + active + '" data-slug="' + esc(item.slug) + '"' + delay + '>'
         itemsHtml += '<span class="n-title">' + esc(title) + '</span>' + fallback
         itemsHtml += '</button>'
       }
@@ -2402,19 +2464,25 @@
 
     var tocRaf = 0
     function onScroller() {
-      if (!tocRaf) {
-        tocRaf = requestAnimationFrame(function () { tocRaf = 0; updateActiveToc() })
-      }
-      var scroller = els.scroller
-      var top = scroller ? scroller.scrollTop : (window.scrollY || 0)
-      els.topBar.classList.toggle('scrolled', top > 4)
-      var toc = document.querySelector('.page-toc')
-      if (toc) {
-        var head = document.querySelector('.page-head')
-        var limit = (head && head.offsetHeight) || 56
-        var box = scroller ? scroller.getBoundingClientRect().top : 0
-        toc.classList.toggle('stuck', toc.getBoundingClientRect().top <= box + limit + 2)
-      }
+      if (tocRaf) return
+      tocRaf = requestAnimationFrame(function () {
+        tocRaf = 0
+        var scroller = els.scroller
+        var top = scroller ? scroller.scrollTop : (window.scrollY || 0)
+        if (state.mode === 'page') {
+          var head = els.viewPage.querySelector('.page-head')
+          var limit = (head && head.offsetHeight) || 56
+          var box = scroller ? scroller.getBoundingClientRect().top : 0
+          var stuck = els.pageToc.getBoundingClientRect().top <= box + limit + 2
+          updateActiveToc()
+          els.pageToc.classList.toggle('stuck', stuck)
+        }
+        els.topBar.classList.toggle('scrolled', top > 4)
+      })
+    }
+    if (els.scroller) {
+      els.scroller.addEventListener('wheel', cancelAnchorScroll, { passive: true })
+      els.scroller.addEventListener('pointerdown', cancelAnchorScroll, { passive: true })
     }
     if (els.scroller) els.scroller.addEventListener('scroll', onScroller, { passive: true })
     window.addEventListener('scroll', onScroller, { passive: true })
@@ -2452,6 +2520,7 @@
     })
 
     document.addEventListener('pointerdown', function (e) {
+      if (motionPreference.matches || e.button !== 0 || e.isPrimary === false) return
       var target = e.target && e.target.closest ? e.target.closest('.icon-btn, .tonal-btn, .chip, .result-card, .toc-chip, .seg button, .clear-btn, .text-btn, .nav-item, .nav-caption, .status-update, .brand') : null
       if (!target) return
       var rect = target.getBoundingClientRect()

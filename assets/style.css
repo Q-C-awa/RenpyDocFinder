@@ -562,9 +562,7 @@ html[data-theme="light"] body {
   background: var(--md-surface);
   transition: background var(--trans);
 }
-
-/* 视图切换：淡入 + 轻微上浮（Miuix DecelerateEasing 手感） */
-.view { animation: rise var(--spring) both; }
+/* 内容独立进场，不对整个滚动视图做变换，避免吸顶栏也跟着移动。 */
 .view-home { padding: 18px 28px 40px; }
 
 /* ---- 首页(渲染 index 页)与文章页共享文档排版 ---- */
@@ -1043,19 +1041,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .toc-chip.active {
   background: var(--md-tertiary-container);
   color: var(--md-primary);
-  font-weight: 600;
-  box-shadow: none;
-}
-.toc-chip.active::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: 1px;
-  animation: pop-in 220ms cubic-bezier(.3, 1.22, .46, 1) both;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .page-body { scroll-behavior: smooth; }
@@ -1141,7 +1127,12 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transform: translateY(-2px);
   border-color: var(--md-outline-variant);
 }
-.result-card:active { transform: scale(.99); }
+.result-card:active { transform: scale(.992); }
+/* 按下快速响应，松手沿默认弹性曲线复位。 */
+:is(.hero-btn, .hero-link, .result-card, .chip, .toc-chip, .nav-item, .icon-btn, .nav-btn):active {
+  transition-duration: 85ms;
+}
+.result-card.selected .kind-badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent); }
 .result-card:focus-visible { outline: 2px solid var(--mi-focus-ring); outline-offset: -2px; }
 .result-card.selected {
   border-color: var(--md-primary);
@@ -1485,7 +1476,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   background: currentColor;
   opacity: .13;
   transform: scale(0);
-  animation: ripple 520ms cubic-bezier(.22, 1, .36, 1) forwards;
+  animation: ripple 400ms cubic-bezier(.22, 1, .36, 1) forwards;
 }
 @keyframes ripple {
   to { transform: scale(2.6); opacity: 0; }
@@ -1528,27 +1519,10 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   55% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--md-error) 0%, transparent); }
 }
 
-/* 列表逐条浮现（MIUI 列表的“依次落位”手感） */
-.results .result-card, .results-list .result-card, .result-list .result-card {
-  animation: rise var(--spring) backwards;
-}
-.results .result-card:nth-child(1), .results-list .result-card:nth-child(1), .result-list .result-card:nth-child(1) { animation-delay: .02s; }
-.results .result-card:nth-child(2), .results-list .result-card:nth-child(2), .result-list .result-card:nth-child(2) { animation-delay: .06s; }
-.results .result-card:nth-child(3), .results-list .result-card:nth-child(3), .result-list .result-card:nth-child(3) { animation-delay: .10s; }
-.results .result-card:nth-child(4), .results-list .result-card:nth-child(4), .result-list .result-card:nth-child(4) { animation-delay: .14s; }
-.results .result-card:nth-child(5), .results-list .result-card:nth-child(5), .result-list .result-card:nth-child(5) { animation-delay: .18s; }
-.results .result-card:nth-child(6), .results-list .result-card:nth-child(6), .result-list .result-card:nth-child(6) { animation-delay: .22s; }
-.results .result-card:nth-child(n+7), .results-list .result-card:nth-child(n+7), .result-list .result-card:nth-child(n+7) { animation-delay: .26s; }
-
-/* 侧边目录项：从左侧滑入并依次落位（--i 由 app.js 写入，0..16 封顶，
-   用 backwards 而不是 both —— 动画结束后不占用 transform，悬停/按下的位移才生效） */
-.sidebar-nav .nav-item {
-  animation: nav-in var(--spring) backwards;
-  animation-delay: calc(var(--i, 0) * 18ms);
-}
-.sidebar-nav .nav-caption {
-  animation: nav-in var(--spring) backwards;
-  animation-delay: calc(var(--i, 0) * 18ms);
+/* 只动画首屏，避免长列表同时创建上百个动画。 */
+.sidebar-nav .nav-item[style*="--i"] {
+  animation: nav-in 255ms cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: calc(var(--i) * 14ms);
 }
 
 .spinning svg { animation: spin 900ms linear infinite; }
@@ -1556,20 +1530,27 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 /* —— 灵动细节 —— */
 /* 清除按钮出现时弹一下 */
 .clear-btn:not([hidden]) { animation: pop-in var(--spring-pop) both; }
-/* 分组芯片、筛选芯片依次落位 */
-.chips .chip { animation: rise var(--spring) backwards; }
-.chips .chip:nth-child(1) { animation-delay: .02s; }
-.chips .chip:nth-child(2) { animation-delay: .05s; }
-.chips .chip:nth-child(3) { animation-delay: .08s; }
-.chips .chip:nth-child(4) { animation-delay: .11s; }
-.chips .chip:nth-child(n+5) { animation-delay: .14s; }
+/* 筛选按钮保持原位，切换时只移动指示框。 */
+.chips { position: relative; }
+.filter-slider {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 999px;
+  transform-origin: left center;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--md-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--md-primary) 6%, transparent);
+}
 /* 目录项悬停时轻轻右移，像 MIUI 设置列表 */
 .nav-item:hover { transform: translateX(2px); }
 .nav-item:active { transform: translateX(2px) scale(.985); }
-/* 章节芯片激活时弹一下，指示当前章节切换 */
-.toc-chip.active { animation: pop-in 260ms cubic-bezier(.3, 1.22, .46, 1) backwards; }
+/* 选中时不改变字号、字重或占位，避免长章节栏横向跳动。 */
 /* 搜索框聚焦时图标轻微放大，提示进入输入状态 */
-.top-search:focus-within .search-icon { transform: scale(1.08); }
+.top-search:focus-within .search-icon { transform: scale(1.08) rotate(-8deg); }
+@media (hover: hover) and (pointer: fine) {
+  .top-search:hover:not(:focus-within) { border-color: color-mix(in srgb, var(--md-primary) 24%, transparent); }
+  .hero-btn.primary:hover { box-shadow: 0 4px 14px color-mix(in srgb, var(--md-primary) 22%, transparent); }
+}
 .search-icon { transition: fill var(--trans-fast), transform var(--spring); }
 /* 语言分段切换：滑块滑动由 .seg::before 负责 */
 
@@ -1580,8 +1561,11 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -1597,8 +1581,9 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   flex-wrap: wrap;
   padding: 20px 22px;
   background: var(--md-surface-container);
+  background-image: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--md-primary) 10%, transparent), transparent 68%);
   border-radius: var(--radius-xl);
-  box-shadow: var(--elev-1);
+  box-shadow: var(--elev-1), inset 0 0 0 1px color-mix(in srgb, var(--md-primary) 10%, transparent);
   animation: rise var(--spring) backwards;
 }
 .hero-avatar-wrap {
@@ -1679,8 +1664,16 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   background: var(--md-surface-container);
   border-radius: var(--radius-xl);
   box-shadow: var(--elev-1);
-  animation: rise var(--spring) backwards;
-  animation-delay: .06s;
+  animation: rise var(--spring) 50ms backwards;
+}
+.home-card:last-child { animation-delay: 90ms; }
+.home-card-title { display: inline-flex; align-items: center; gap: 9px; }
+.home-card-title::before {
+  content: '';
+  width: 4px;
+  height: 1em;
+  border-radius: 3px;
+  background: var(--md-primary);
 }
 .home-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .home-card-title { font-size: 15px; font-weight: 700; }
