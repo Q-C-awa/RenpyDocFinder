@@ -1125,12 +1125,17 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transition: border-color var(--trans);
 }
 .page-toc.stuck { border-bottom-color: var(--md-outline-variant); }
-/* 增大横向拖动热区，保留 4px 可见滑块，避免全局透明边框吃掉按下态。 */
+/* 拖动热区保持 10px，用整数边框将可见滑块分为 2 / 3 / 4px。 */
+.page-toc { --toc-thumb-size: 2px; }
+@media (min-width: 1366px) { .page-toc { --toc-thumb-size: 3px; } }
+@media (min-width: 1800px) { .page-toc { --toc-thumb-size: 4px; } }
 .page-toc::-webkit-scrollbar { height: 10px; }
 .page-toc::-webkit-scrollbar-thumb {
   min-width: 44px;
   min-height: 0;
   border: 3px solid transparent;
+  border-top-width: clamp(3px, 7px - var(--toc-thumb-size), 4px);
+  border-bottom-width: clamp(3px, 6px - var(--toc-thumb-size), 4px);
   border-radius: 999px;
   background: color-mix(in srgb, var(--md-on-surface) 28%, transparent) content-box;
 }
