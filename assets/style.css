@@ -39,24 +39,27 @@
   --md-scrim: rgba(0, 0, 0, .3);
   --md-mark: #ffe08a;
   --md-code-bg: #f0f0f0;
-  --md-pre-bg: #f5f5f5;
-  --md-pre-fg: #1a1a1a;
+  --md-pre-bg: #f5f7fb;
+  --md-pre-fg: #233044;
   --md-admon-note: #eaf2ff;
   --md-admon-warn: #fff4e5;
   --md-admon-tip: #eaf7ee;
   --md-admon-see: #f0f0f0;
   --md-table-border: #e8e8e8;
   --md-table-head: #f0f0f0;
-  --tok-kw: #145bc0;
-  --tok-str: #b4312c;
-  --tok-com: #596675;
-  --tok-num: var(--mi-ok);
-  --tok-lbl: #8b46c9;
-  --tok-dec: #995000;
-  --tok-builtin: #006973;
-  --tok-fn: #6138d1;
-  --tok-op: #535e70;
-  --tok-prop: #ac3d10;
+  --tok-kw: #7636ad;
+  --tok-str: #116242;
+  --tok-com: #5a687b;
+  --tok-num: #984111;
+  --tok-lbl: #0c55ac;
+  --tok-dec: #975007;
+  --tok-builtin: #006775;
+  --tok-fn: #204ec0;
+  --tok-op: #844473;
+  --tok-prop: #8c3d26;
+  --tok-const: #ac2661;
+  --tok-interp: #8e3c00;
+  --tok-tag: #9e2854;
   /* —— 圆角 —— */
   --radius-s: 10px;
   --radius-m: 14px;
@@ -128,24 +131,27 @@
   --md-scrim: rgba(0, 0, 0, .6);
   --md-mark: #6b5200;
   --md-code-bg: #2d2d2d;
-  --md-pre-bg: #141414;
-  --md-pre-fg: #e9e9e9;
+  --md-pre-bg: #171d28;
+  --md-pre-fg: #e1e9f5;
   --md-admon-note: #16283f;
   --md-admon-warn: #3a2c12;
   --md-admon-tip: #14301f;
   --md-admon-see: #2b2b2b;
   --md-table-border: #393939;
   --md-table-head: #2d2d2d;
-  --tok-kw: var(--mi-soft);
-  --tok-str: var(--mi-ok);
-  --tok-com: #a6b1bf;
-  --tok-num: #e3b37f;
-  --tok-lbl: #c8a7e0;
-  --tok-dec: #d4b878;
-  --tok-builtin: #7fd4c2;
-  --tok-fn: #a8c0ee;
-  --tok-op: #9aa0a6;
-  --tok-prop: #f0a58a;
+  --tok-kw: #d3a9ff;
+  --tok-str: #a4dba3;
+  --tok-com: #a1afc5;
+  --tok-num: #ffc184;
+  --tok-lbl: #87cfff;
+  --tok-dec: #f1d38b;
+  --tok-builtin: #75dfd4;
+  --tok-fn: #95b9ff;
+  --tok-op: #dfabde;
+  --tok-prop: #ffb59c;
+  --tok-const: #ff96bd;
+  --tok-interp: #ffd28b;
+  --tok-tag: #ffabc6;
   --elev-1: 0 1px 2px rgba(0, 0, 0, .4);
   --elev-2: 0 2px 10px rgba(0, 0, 0, .5);
   --elev-3: 0 16px 40px rgba(0, 0, 0, .62), 0 2px 10px rgba(0, 0, 0, .5);
@@ -678,10 +684,26 @@ html.theme-reveal::view-transition-new(root) {
 .tok-fn { color: var(--tok-fn); }
 .tok-op { color: var(--tok-op); }
 .tok-prop { color: var(--tok-prop); }
+.tok-const { color: var(--tok-const); }
+.tok-type { color: var(--tok-builtin); font-weight: 600; }
+.tok-atl { color: var(--tok-dec); font-weight: 600; }
+.tok-interp { color: var(--tok-interp); font-weight: 600; }
+.tok-tag { color: var(--tok-tag); }
+.tok-punct { color: var(--tok-com); }
 
 /* 代码块包裹层：复制按钮相对它定位，pre 内部滚动不影响按钮位置 */
 .code-wrap { position: relative; }
 .doc-body .code-wrap pre { max-width: 100%; }
+.code-lang {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  z-index: 1;
+  font: 600 12px/22px var(--mono);
+  color: var(--mi-accent-text);
+  user-select: none;
+}
+.code-wrap .code-lang + pre { padding: 43px 16px 16px; font-size: 13.5px; line-height: 1.7; }
 .code-copy {
   position: absolute;
   top: 8px;

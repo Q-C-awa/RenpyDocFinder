@@ -895,7 +895,7 @@
   var RENPY_BUILTIN = ('renpy config store persistent gui Character DynamicCharacter Say Transform Sprite Movie ATL dissolve fade pixellate move ease easein easeout easeinleft easeinright easeintop easeinbottom easeoutleft easeoutright easeouttop easeoutbottom moveinleft moveinright moveintop moveinbottom moveoutleft moveoutright moveouttop moveoutbottom zoomin zoomout zoominout vpunch hpunch blinds squares wipeleft wiperight wipeup wipedown slideleft slideright slideup slidedown slideawayleft slideawayright slideawayup slideawaydown pushleft pushright pushup pushdown irisin irisout ImageDissolve AlphaDissolve CropMove PushMove ComposeTransition MultipleTransition DictTransitions notify screenshot quit restart fullscreen end_game error say input jump_out_of_context call_in_new_context invoke_in_new_context smoothstep linear None True False true false').split(' ')
   var RENPY_PROP = ('pos xpos ypos anchor xanchor yanchor align xalign yalign offset xoffset yoffset size xsize ysize area width height color text_color background padding margin spacing first_indent line_spacing xfill yfill fit xfit yfit min_width min_height xminimum yminimum xmaximum ymaximum minimum layout subtitle bold italic underline strikethrough font kerning size_group text_align layout_native line_overlap_split xcenter ycenter zoom rotate alpha additive nearest matrixcolor shader crop corner_radii foreground idle hover insensitive selected insensitive_child action activate_sound alternate style_text style_prefix focus_mask keyboard_focus tooltip scope at on if horizontal vertical xpadding ypadding first_spacing box_layout box_wrap box_wrap_spacing order_reverse child children adjust_spacing antialias black_color cursor debug drop_shadow hover_background hyperlink_functions idle_color insensitive_background justify language line_leading newline_indent outlines parent rest_indent ruby_style selected_color selected_background slow_abortable slow_cps slow_cps_multiplier text_y_fudge angle around crop_relative delay events rotate_pad subpixel tile xanchor xoffset warper start end who_color what_color cps ctc ctc_pause ctc_position who_prefix who_suffix what_prefix what_suffix window_background window_left_padding window_right_padding window_top_padding window_bottom_padding window_xpos window_ypos window_xanchor window_yanchor window_xalign window_yalign window_xfill window_yfill window_xsize window_ysize window_xminimum window_yminimum window_xmaximum window_ymaximum range value adjustment changed hovered unhovered fadein fadeout loop noloop').split(' ')
   var HL = { ready: false, pyKw: null, rpyKw: null, pyBuiltin: null, rpyBuiltin: null, prop: null, lblPrev: null }
-  var LBL_PREV = 'label screen transform style init translate with at behind onlayer as play queue stop music sound audio voice call jump show scene hide image define'.split(' ')
+  var LBL_PREV = 'label screen transform style translate with at behind onlayer as music sound audio call jump show scene hide image define default use'.split(' ')
   function hlSets() {
     if (HL.ready) return
     HL.ready = true
@@ -908,44 +908,73 @@
     HL.lblPrev = setOf(LBL_PREV)
   }
   function codeRegex() {
-    return /(#[^\n]*)|([rRuUbBfF]{0,2}"""[\s\S]*?"""|[rRuUbBfF]{0,2}'''[\s\S]*?''')|([rRuUbBfF]{0,2}"(?:[^"\\\n]|\\.)*"|[rRuUbBfF]{0,2}'(?:[^'\\\n]|\\.)*')|(@[A-Za-z_]\w*)|(\b0[xX][0-9a-fA-F]+\b|\b0[bB][01]+\b|\b\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*(?=\s*\())|((?:\*\*|==|!=|<=|>=|->|=>|<<|>>|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|\/\/))|([+\-*/%<>=!&|^~:])|(\$)|(\b[A-Za-z_]\w*\b)/g
+    // 按完整字符串匹配，避免颜色值里的 # 和三引号中的脚本被误判。
+    return /#[^\n]*|(?:[rRuUbBfF]|[fFbB][rR]|[rR][fFbB])?(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|@[a-zA-Z_]\w*(?:\.\w+)*|\b0(?:[xX][\da-fA-F_]+|[bB][01_]+|[oO][0-7_]+)|(?:\b\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]+)?[jJ]?|[A-Za-z_\u3400-\u9fff][\w\u3400-\u9fff]*|\*\*|\/\/|==|!=|<=|>=|->|:=|<<|>>|[-+*/%<>=!&|^~:@$]|[(){}\[\].,;]/g
   }
-  function highlightCode(src, lang) {
-    hlSets()
-    var isPy = lang === 'python'
-    var kw = isPy ? HL.pyKw : HL.rpyKw
-    var builtin = isPy ? HL.pyBuiltin : HL.rpyBuiltin
-    var out = ''
-    var pos = 0
-    var re = codeRegex()
-    var prevWord = ''
-    var m
-    while ((m = re.exec(src))) {
-      out += esc(src.slice(pos, m.index))
-      var token = m[0]
-      var cls = null
-      var ch = token.charAt(0)
-      if (ch === '#') cls = 'com'
-      else if (ch === '"' || ch === "'") cls = 'str'
-      else if ((ch === 'r' || ch === 'R' || ch === 'u' || ch === 'U' || ch === 'b' || ch === 'B' || ch === 'f' || ch === 'F') && (token.charAt(1) === '"' || token.charAt(1) === "'")) cls = 'str'
-      else if (ch === '@') cls = 'dec'
-      else if (/^[0-9]/.test(token)) cls = 'num'
-      else if (ch === '$') cls = 'kw'
-      else if (/^[A-Za-z_]/.test(token)) {
-        if (kw[token]) cls = 'kw'
-        else if (builtin[token]) cls = 'builtin'
-        else if (HL.lblPrev[prevWord]) cls = 'lbl'
-        else if (!isPy && HL.prop[token]) cls = 'prop'
-        else if (m[6] !== undefined) cls = 'fn'
-        prevWord = token
-      } else {
-        cls = 'op'
-      }
-      out += cls ? '<span class="tok-' + cls + '">' + esc(token) + '</span>' : esc(token)
+
+  function codeSpan(cls, text) {
+    return cls ? '<span class="tok-' + cls + '">' + esc(text) + '</span>' : esc(text)
+  }
+
+  function stringSpan(text, python) {
+    var formatted = /^[fr]*f[fr]*['"]/i.test(text)
+    if (python && !formatted) return codeSpan('str', text)
+    // 仅对未转义的插值和文本标签着色，保留 [[、{{ 以及原始引号。
+    var re = formatted ? /\{\{|\}\}|\{[^{}\n]+\}/g : /\[\[|\{\{|\[[^\[\]\n]+\]|\{\/?[\w-]*(?:=[^{}\n]*)?\}/g
+    var out = '', pos = 0, m
+    while ((m = re.exec(text))) {
+      var part = m[0]
+      if (part === '[[' || part === '{{' || part === '}}') continue
+      out += esc(text.slice(pos, m.index))
+      out += codeSpan(formatted || part[0] === '[' ? 'interp' : 'tag', part)
       pos = re.lastIndex
     }
-    out += esc(src.slice(pos))
-    return out
+    return '<span class="tok-str">' + out + esc(text.slice(pos)) + '</span>'
+  }
+
+  function highlightCode(src, lang) {
+    hlSets()
+    var python = /^(?:py3?|pycon|python3?)$/i.test(lang)
+    var re = codeRegex(), m, pos = 0, out = ''
+    var lineEnd = -1, pyIndent = -1, isPy = python, previous = ''
+    while ((m = re.exec(src))) {
+      var token = m[0], ch = token[0], cls = '', start = m.index
+      if (start >= lineEnd) {
+        var lineStart = src.lastIndexOf('\n', start - 1) + 1
+        lineEnd = src.indexOf('\n', start)
+        if (lineEnd < 0) lineEnd = src.length
+        var line = src.slice(lineStart, lineEnd)
+        var indent = /^[ \t]*/.exec(line)[0].replace(/\t/g, '        ').length
+        if (indent <= pyIndent && ch !== '#') pyIndent = -1
+        isPy = python || pyIndent >= 0 || /^\s*\$/.test(line)
+        if (!isPy && /^\s*(?:init(?:\s+[-+]?\d+)?\s+)?python(?:\s+(?:early|hide|in\s+[\w.]+))*\s*:/.test(line)) pyIndent = indent
+        previous = ''
+      }
+      out += esc(src.slice(pos, start))
+      if (ch === '#') cls = 'com'
+      else if (/^[rRuUbBfF]{0,2}['"]/.test(token)) cls = 'str'
+      else if (ch === '@' && token.length > 1) cls = 'dec'
+      else if (/^(?:\d|\.\d)/.test(token)) cls = 'num'
+      else if (ch === '$') cls = 'kw'
+      else if (/^[A-Za-z_\u3400-\u9fff]/.test(token)) {
+        var call = /^[ \t]*\(/.test(src.slice(re.lastIndex, re.lastIndex + 32))
+        if (previous === 'def') cls = 'fn'
+        else if (previous === 'class') cls = 'type'
+        else if (previous === '.') cls = call ? 'fn' : 'prop'
+        else if (/^(True|False|None|NotImplemented|Ellipsis)$/.test(token)) cls = 'const'
+        else if (!isPy && /^(label|screen|transform|jump|use)$/.test(previous)) cls = 'lbl'
+        else if (!isPy && HL.lblPrev[previous] && !HL.rpyKw[token] && !HL.rpyBuiltin[token]) cls = 'lbl'
+        else if (!isPy && /^(parallel|repeat|choice|easein|easeout|linear|ease|function|block|contains|on|event|time)$/.test(token)) cls = 'atl'
+        else if (HL.pyKw[token] || (!isPy && HL.rpyKw[token])) cls = 'kw'
+        else if (!isPy && HL.prop[token]) cls = 'prop'
+        else if (HL.pyBuiltin[token] || (!isPy && HL.rpyBuiltin[token]) || /^(renpy|config|persistent|store|gui)$/.test(token)) cls = 'builtin'
+        else if (call) cls = /^[A-Z]/.test(token) ? 'type' : 'fn'
+      } else cls = /^[(){}\[\].,;]$/.test(ch) ? 'punct' : 'op'
+      out += cls === 'str' ? stringSpan(token, isPy) : codeSpan(cls, token)
+      previous = token
+      pos = re.lastIndex
+    }
+    return out + esc(src.slice(pos))
   }
 
   function copyText(text, msg) {
@@ -972,7 +1001,7 @@
     }
   }
 
-  function addCopyButton(pre) {
+  function addCopyButton(pre, lang) {
     /* 复制按钮不能放进 pre 里：pre 是 overflow-x:auto 的滚动容器，
        绝对定位的子元素会跟着代码一起横向滚走。所以外面套一层 .code-wrap，
        按钮挂到包裹层上，相对包裹层定位，代码滚动时按钮原地不动。 */
@@ -984,6 +1013,12 @@
       wrap.appendChild(pre)
     }
     if (wrap.querySelector('.code-copy')) return
+    if (lang === 'renpy' || lang === 'python') {
+      var badge = document.createElement('span')
+      badge.className = 'code-lang'
+      badge.textContent = lang === 'python' ? 'Python' : "Ren'Py"
+      wrap.insertBefore(badge, pre)
+    }
     var btn = document.createElement('button')
     btn.className = 'code-copy'
     btn.innerHTML = iconRef('copy')
@@ -997,9 +1032,12 @@
 
   /* 语言自动判断：renpy 块里若为纯 Python 代码则用 python 高亮 */
   function guessCodeLang(code, declared) {
-    if (declared && declared !== 'renpy') return declared
+    declared = (declared || '').toLowerCase()
+    if (/^(py|py3|python|python3|pycon)$/.test(declared)) return 'python'
+    if (/^(text|none|plain)$/.test(declared)) return 'text'
+    if (declared === 'rpy' || /^\s*(?:\$|python\b.*:)/m.test(code)) return 'renpy'
     var hasRenpy = /^[ \t]*(label|screen|define|default|image|transform|style|init|menu|call|jump|show|hide|scene|play|voice|with|at|say|window|nvl)[ \t:($]/m.test(code)
-    if (!hasRenpy && /^[ \t]*(def |class |import |from |try:|if __name__|#!.*python)/m.test(code)) return 'python'
+    if (!hasRenpy && /^[ \t]*(async def |def |class |import |from |try:|if __name__|#!.*python|print\(|>>> )/m.test(code)) return 'python'
     return 'renpy'
   }
 
@@ -1085,7 +1123,7 @@
       if (lang !== 'text') {
         pre.innerHTML = highlightCode(pre.textContent, lang)
       }
-      addCopyButton(pre)
+      addCopyButton(pre, lang)
     })
     var codes = container.querySelectorAll('code')
     codes.forEach(function (c) {
@@ -1694,7 +1732,7 @@
     h += '</a>'
     h += '<div class="hero-main">'
     h += '<h1 class="hero-title">Ren\'Py 文档查询</h1>'
-    h += '<p class="hero-sub">离线中英文 Ren\'Py 文档 · 字符级模糊搜索 · 电脑与手机同一套界面</p>'
+    h += '<p class="hero-sub">离线中英文 Ren\'Py 文档 · 字符级模糊搜索</p>'
     h += '<div class="hero-chips">'
     h += '<span class="hero-chip">作者 <b>' + HOME.author + '</b></span>'
     if (zhPages) h += '<span class="hero-chip">中文 <b>' + zhPages + '</b> 页</span>'
@@ -1715,7 +1753,7 @@
 
   function homeReadmeHtml() {
     var data = window.RPD_README || null
-    if (!data) return '<div class="readme-empty">正在载入 README…（若一直为空，说明数据里没有 readme.js，重新构建一次索引即可）</div>'
+    if (!data) return '<div class="readme-empty">正在载入 README…</div>'
     var md = (state.lang === 'zh' ? data.zh : data.en) || data.zh || data.en || ''
     if (!md) return '<div class="readme-empty">这个语言暂时没有 README。</div>'
     return mdToHtml(md)

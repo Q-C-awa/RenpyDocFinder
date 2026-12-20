@@ -97,7 +97,7 @@
 
   function mapCodeLang(l) {
     l = String(l || '').toLowerCase()
-    if (l === 'python' || l === 'python3' || l === 'pycon') return 'python'
+    if (/^(py|py3|python|python3|pycon)$/.test(l)) return 'python'
     if (l === 'none' || l === 'text' || l === 'guess' || l === 'default') return 'text'
     return 'renpy'
   }
