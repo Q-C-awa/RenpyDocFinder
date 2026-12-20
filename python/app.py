@@ -20,9 +20,11 @@ import subprocess
 import sys
 import urllib.request
 import webbrowser
+from pathlib import Path
 
 try:
     import webview
+    import bottle
 except ImportError:
     print("缺少依赖 pywebview，请先执行：pip install pywebview")
     sys.exit(1)
@@ -36,6 +38,74 @@ EN_BASE = "https://www.renpy.org/doc/html/"
 SDK_CDN = "https://cdn.jsdelivr.net/gh/renpy/renpy@master/gui/game/"
 SDK_RAW = "https://raw.githubusercontent.com/renpy/renpy/master/gui/game/"
 USER_DIR = os.path.join(os.path.expanduser("~"), ".renpydoc")
+
+
+APP_ROOT = Path(__file__).resolve().parent.parent
+DATA_URL = '/data/'
+
+
+def _cached_data():
+    """只选用两种语言的索引和正文分块均已落盘的新版数据。"""
+    folder = Path(USER_DIR) / 'data'
+    try:
+        raw = (folder / 'meta.js').read_text(encoding='utf-8').strip()
+        prefix = 'window.RPD_META = JSON.parse('
+        if not raw.startswith(prefix) or not raw.endswith(');'):
+            return None
+        meta = json.loads(json.loads(raw[len(prefix):-2]))
+        for lang in ('zh', 'en'):
+            for key, kind in (('chunks', 'chunk'), ('pages', 'pages')):
+                names = meta[key][lang]
+                if not names:
+                    return None
+                for name in names:
+                    if not re.fullmatch(rf'(?:data/)?{lang}[.]{kind}[.][0-9]+[.]js', name):
+                        return None
+                    if not (folder / Path(name).name).stat().st_size:
+                        return None
+        manifest = APP_ROOT / 'data' / 'manifest.json'
+        if manifest.is_file() and meta['generated'] < json.loads(manifest.read_text(encoding='utf-8'))['generated']:
+            return None
+        return folder
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def create_site():
+    """由 pywebview 自带的 HTTP 服务提供页面和同源文档，不暴露用户目录。"""
+    site = bottle.Bottle()
+    bundled = APP_ROOT / 'data'
+    current = bundled
+
+    def serve(name, root):
+        return bottle.static_file(name, root=str(root), headers={'Cache-Control': 'no-store'})
+
+    @site.get('/')
+    @site.get('/index.html')
+    def index():
+        return serve('index.html', APP_ROOT)
+
+    @site.get('/assets/<name:path>')
+    def assets(name):
+        return serve(name, APP_ROOT / 'assets')
+
+    @site.get('/docs_cache/<name:path>')
+    def image(name):
+        if Path(name).suffix.lower() not in {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'}:
+            bottle.abort(404)
+        cache = Path(USER_DIR) / 'docs_cache'
+        return serve(name, cache if (cache / name).is_file() else APP_ROOT / 'docs_cache')
+
+    @site.get('/data/<name>')
+    def data(name):
+        nonlocal current
+        if not re.fullmatch(r'(?:meta|readme|(?:zh|en)[.](?:chunk|pages)[.][0-9]+)[.]js', name):
+            bottle.abort(404)
+        if name == 'meta.js':
+            current = _cached_data() or bundled
+        return serve(name, bundled if name == 'readme.js' else current)
+
+    return site
 
 
 class Api:
@@ -242,7 +312,7 @@ class Api:
             "--out-dir", out_dir,
         ]
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+            proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=600)
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "message": "索引重建失败：%s" % exc}
         if proc.returncode != 0:
@@ -250,11 +320,13 @@ class Api:
             return {"ok": False, "message": "索引重建失败：%s" % tail}
 
         self._set_progress(98, "写入本地数据…")
-        data_url = "file:///" + out_dir.replace(os.sep, "/") + "/"
+        if not _cached_data():
+            self._end_progress()
+            return {"ok": False, "message": "新索引不完整或早于内置数据，未切换文档。"}
         self._end_progress()
         return {
             "ok": True,
-            "dataUrl": data_url,
+            "dataUrl": DATA_URL,
             "downloaded": ok,
             "failed": failed,
             "images": img_ok,
@@ -263,14 +335,13 @@ class Api:
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    index_html = os.path.abspath(os.path.join(here, "..", "index.html"))
+    site = create_site()
     api = Api()
     try:
         # 窗口底色与页面一致，避免首帧前出现纯白块（旧版 pywebview 无此参数）
         win = webview.create_window(
             "Renpy文档查询",
-            index_html,
+            site,
             js_api=api,
             width=1280,
             height=840,
@@ -280,7 +351,7 @@ def main():
     except TypeError:
         win = webview.create_window(
             "Renpy文档查询",
-            index_html,
+            site,
             js_api=api,
             width=1280,
             height=840,

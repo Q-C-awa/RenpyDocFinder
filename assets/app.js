@@ -340,7 +340,7 @@
       window.RPD_ZH_PAGES = []
       window.RPD_EN_PAGES = []
       store.set('dataBase', base)
-      return ensureLang(state.lang).catch(function (err) {
+      return loadSyncIndexes().catch(function (err) {
         /* 新数据不可用时回退到内置数据 */
         state.dataBase = ''
         store.set('dataBase', '')
@@ -383,6 +383,11 @@
     })
     if (out.indexOf('index') === -1) out.push('index')
     return out
+  }
+
+  // 目录不包含全部页面。同步前取完整清单，热切换后也要恢复两种语言的映射。
+  function loadSyncIndexes() {
+    return ensureLang('zh').then(function () { return ensureLang('en') })
   }
 
   function syncDocs() {
@@ -2316,7 +2321,7 @@
         syncBtn.textContent = '重新同步'
         statusEl.textContent = message || '同步失败，请稍后重试。'
       }
-      Promise.resolve().then(syncDocs).then(function (res) {
+      loadSyncIndexes().then(syncDocs).then(function (res) {
         unsubscribe()
         if (!res || !res.ok) {
           fail(res && res.message)
