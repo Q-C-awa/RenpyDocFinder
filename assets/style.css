@@ -1249,7 +1249,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .status-shortcut { margin-left: auto; }
 
 /* ============ snackbar & progress ============ */
-/* MIUI 提示条：深色胶囊 + 白色文字，从下方轻轻弹起 */
+/* 提示条与当前主题的卡片同色，用描边和阴影区分背景。 */
 .snackbar {
   position: fixed;
   left: calc(var(--sidebar-w) + (100vw - var(--sidebar-w)) / 2);
@@ -1258,9 +1258,9 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transform: translate(-50%, 16px) scale(.96);
   opacity: 0;
   pointer-events: none;
-  background: var(--md-inverse-surface);
-  color: var(--md-inverse-on-surface);
-  border: 0;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
   padding: 12px 18px;
   border-radius: var(--radius-l);
   font-size: 13.5px;
@@ -1276,7 +1276,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .snackbar .snack-act {
   background: none;
   border: 0;
-  color: var(--mi-soft);
+  color: var(--mi-accent-text);
   font-weight: 700;
   cursor: pointer;
   font-family: var(--font);
@@ -1284,8 +1284,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border-radius: 8px;
   transition: background var(--trans-fast);
 }
-[data-theme="dark"] .snackbar .snack-act { color: #0b51b5; }
-.snackbar .snack-act:hover { background: color-mix(in srgb, var(--mi-soft) 18%, transparent); }
+.snackbar .snack-act:hover { background: var(--md-tertiary-container); }
 
 .progress {
   position: fixed;
