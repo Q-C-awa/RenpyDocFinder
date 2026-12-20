@@ -2108,7 +2108,7 @@
     els.btnMenu.setAttribute('aria-expanded', String(visible))
     var label = visible ? '收起目录' : '展开目录'
     els.btnMenu.setAttribute('aria-label', label)
-    els.btnMenu.title = label
+    els.btnMenu.title = label + ' (Ctrl+B)'
   }
   function toggleSidebar() {
     if (!narrowLayout.matches) {
@@ -2761,6 +2761,11 @@
     document.addEventListener('keydown', function (e) {
       var tag = e.target && e.target.tagName ? e.target.tagName : ''
       var typing = tag === 'INPUT' || tag === 'TEXTAREA'
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && String(e.key).toLowerCase() === 'b') {
+        e.preventDefault()
+        if (!e.repeat && !e.isComposing && !updateDlg) toggleSidebar()
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') {
         e.preventDefault()
         els.searchInput.focus()
