@@ -201,14 +201,48 @@
     })
   }
 
+  var themeTransition = null
   function toggleTheme() {
-    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
-    applyTheme(next)
-    playMotion(els.btnTheme, [
-      { transform: 'rotate(-32deg) scale(.84)' },
-      { transform: 'rotate(0) scale(1)' }
-    ], 300)
-    toast('已切换为' + (next === 'dark' ? '深色' : '浅色') + '主题')
+    var root = document.documentElement
+    var next = state.theme === 'dark' || (state.theme === 'auto' && root.dataset.theme === 'dark') ? 'light' : 'dark'
+    // 快速连切时只保留最后一次请求，旧的快照回调不能覆盖新主题。
+    if (themeTransition) themeTransition.skipTransition()
+    themeTransition = null
+    state.theme = next
+    function commit() {
+      if (state.theme !== next) return
+      root.classList.add('theme-snap')
+      applyTheme(next)
+      // 在恢复组件过渡前先提交最终样式，避免各组件自行补间。
+      void getComputedStyle(document.body).backgroundColor
+      root.classList.remove('theme-snap')
+    }
+    function finish() {
+      root.classList.remove('theme-reveal')
+      root.style.removeProperty('--theme-origin')
+      root.style.removeProperty('--theme-radius')
+      toast('已切换为' + (next === 'dark' ? '深色' : '浅色') + '主题')
+    }
+    if (motionPreference.matches || !document.startViewTransition || document.hidden) {
+      commit()
+      finish()
+      return
+    }
+    var rect = els.btnTheme.getBoundingClientRect()
+    var x = rect.left + rect.width / 2
+    var y = rect.top + rect.height / 2
+    var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    root.style.setProperty('--theme-origin', x + 'px ' + y + 'px')
+    root.style.setProperty('--theme-radius', Math.ceil(radius + 1) + 'px')
+    root.classList.add('theme-reveal')
+    var transition = document.startViewTransition(commit)
+    themeTransition = transition
+    transition.ready.catch(function () { /* 快速连切或窗口隐藏时快照可能被跳过 */ })
+    transition.finished.then(function () {
+      if (themeTransition !== transition) return
+      themeTransition = null
+      finish()
+    })
   }
 
   /* ---------------- 数据加载 ---------------- */

@@ -189,6 +189,26 @@ html[data-theme="light"] body {
 
 ::selection { background: color-mix(in srgb, var(--md-primary) 26%, transparent); color: var(--md-on-surface); }
 
+/* 主题快照：旧画面保持不动，新主题由按钮中心向外揭开。 */
+html.theme-snap, .theme-snap *, .theme-snap *::before, .theme-snap *::after {
+  transition: none !important;
+}
+html.theme-reveal::view-transition-group(root),
+html.theme-reveal::view-transition-old(root),
+html.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-reveal::view-transition-old(root) { z-index: 1; }
+html.theme-reveal::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-circle 460ms cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes theme-circle {
+  from { clip-path: circle(0px at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+
 /* ============ 顶栏 ============ */
 .app { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 
