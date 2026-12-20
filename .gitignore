@@ -73,6 +73,13 @@ captures/
 .externalNativeBuild/
 .cxx/
 
+# ---------- WinUI 桌面端构建 / 发布产物 ----------
+winui/**/bin/
+winui/**/obj/
+winui/publish/
+*.msix
+*.appx
+
 # ---------- 原生壳构建产物 ----------
 src-tauri/target/
 src-tauri/gen/

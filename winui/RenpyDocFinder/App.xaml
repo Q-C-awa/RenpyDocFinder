@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="RenpyDocFinder.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <FontFamily x:Key="DocTextFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="DocDisplayFont">Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="DocMonoFont">Cascadia Code, Consolas, Courier New</FontFamily>
+
+            <!-- 文档正文排版（WinUI 控件 + 自己的字阶） -->
+            <Style x:Key="DocH1Style" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource DocDisplayFont}" />
+                <Setter Property="FontSize" Value="28" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DocH2Style" TargetType="TextBlock" BasedOn="{StaticResource DocH1Style}">
+                <Setter Property="FontSize" Value="22" />
+            </Style>
+            <Style x:Key="DocH3Style" TargetType="TextBlock" BasedOn="{StaticResource DocH1Style}">
+                <Setter Property="FontSize" Value="18" />
+            </Style>
+            <Style x:Key="DocH4Style" TargetType="TextBlock" BasedOn="{StaticResource DocH1Style}">
+                <Setter Property="FontSize" Value="16" />
+            </Style>
+            <Style x:Key="DocParaStyle" TargetType="RichTextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource DocTextFont}" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="LineHeight" Value="26" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
+            </Style>
+            <Style x:Key="DocCodeStyle" TargetType="RichTextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource DocMonoFont}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="LineHeight" Value="20" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

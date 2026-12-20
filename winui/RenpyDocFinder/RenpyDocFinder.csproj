@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>RenpyDocFinder</RootNamespace>
+    <AssemblyName>RenpyDocFinder</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\ico\window-icon.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>RenpyDoc Finder</Product>
+    <AssemblyTitle>Renpy文档查询</AssemblyTitle>
+    <Company>QC</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="AngleSharp" Version="1.11.2" />
+  </ItemGroup>
+
+  <!-- 文档数据与图片：和电脑版网页端共用同一份构建产物（data 目录下的 js 与 docimg） -->
+  <ItemGroup>
+    <Content Include="..\..\data\*.js" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\manifest.json" Link="data\manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\docimg\**\*" Link="assets\docimg\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\ico\window-icon.png" Link="assets\ico\window-icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+
+  <!-- 发布（未打包）时 dotnet publish 不会自动带上编译好的 XAML 与资源索引，
+       少了它们运行时会报 "Cannot locate resource from 'ms-appx:///MainWindow.xaml'"。
+       这里在 Publish 之后把 *.xbf 与 $(AssemblyName).pri 补进发布目录。 -->
+  <Target Name="CopyXamlArtifactsToPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <XamlArtifacts Include="$(OutDir)*.xbf" />
+      <XamlArtifacts Include="$(OutDir)$(AssemblyName).pri" />
+    </ItemGroup>
+    <Copy SourceFiles="@(XamlArtifacts)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

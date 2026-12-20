@@ -1,7 +1,8 @@
 # RenPyDoc Finder
 
-Offline Miuix (MIUI / HyperOS) styled browser and smart search for Ren'Py documentation:
-the original English docs plus the community Chinese translation.
+Offline viewer and smart search for Ren'Py documentation — the original English docs plus the
+community Chinese translation. The Windows desktop app is a **native WinUI 3** application
+(`Microsoft.UI.Xaml` from the Windows App SDK, not a web page styled to look like WinUI).
 
 > 中文说明：[README.zh-CN.md](README.zh-CN.md)
 
@@ -13,8 +14,12 @@ the original English docs plus the community Chinese translation.
   index, and an offline README preview.
 - Layout mirrors the official docs: grouped sidebar, content pane, section chip bar.
 - Fully offline: pages, images and the search index are pre-generated into `data/` (~8.7 MB).
-- Hand-written Miuix (MIUI / HyperOS) CSS/JS, zero dependencies (no CDN, no web fonts);
-  opening `index.html` directly works.
+- A native WinUI 3 desktop app for Windows (NavigationView, AutoSuggestBox, SelectorBar,
+  ContentDialog, InfoBar, Mica backdrop, built-in page/connected/composition animations) that
+  renders the documentation with real XAML controls — headings, paragraphs, code blocks with
+  Ren'Py/Python highlighting and copy buttons, tables, admonitions, images, section chips.
+- The same data also drives a self-contained web UI (`index.html` + Miuix-styled CSS, zero
+  dependencies), which is what the Android build embeds — open `index.html` directly and it works.
 
 ## Sources and attribution
 
@@ -54,9 +59,16 @@ Shortcuts: `/` or `Ctrl+K` search, `Up`/`Down` select, `Enter` open, `Esc` back,
 
 ## Quick start
 
-Open `index.html` directly, or serve the folder (`python -m http.server 8080` / `node serve.mjs`).
-The app starts on the Chinese translation; the `中文 / EN` control in the top bar switches to the
-English original.
+Windows desktop app (WinUI 3):
+
+    winui\publish\win-x64\RenpyDocFinder.exe
+
+Self-contained (ships the .NET and Windows App SDK runtimes), so the folder can be copied
+anywhere. The app starts on the Chinese translation; the `中文 / EN` control switches to the
+English original. `RenpyDocFinder.exe --selftest` writes `selftest.txt` with a report of data
+loading, indexing, search, rendering and the UI flows.
+
+Web UI: open `index.html` directly, or serve the folder (`python -m http.server 8080`).
 
 ## Rebuild the index
 
@@ -75,11 +87,13 @@ Downloads go to `docs_cache/` and never overwrite the original `renpy_en` / `ren
 
 ## Layout
 
-    index.html          app shell
+    winui/              WinUI 3 desktop app (C#, Microsoft.UI.Xaml) — the Windows client
+    index.html          web UI shell (used by the Android build, also openable directly)
     assets/             style.css (Miuix / MIUI style), app.js (UI + search), ico/ (window icon)
     data/               meta.js (sidebar structure, update sources) + zh/en chunks + manifest.json
     build/              core.js (parser), build.mjs, update_docs.mjs, update_docs.py
-    electron/ python/ src-tauri/   optional desktop shells
+    android/            Android app (WebView shell + Miuix loading/crash UI)
+    electron/ python/ src-tauri/   older optional desktop shells
     tools/icon.ps1      icon scaling helper
 
 ## Data format
@@ -93,8 +107,8 @@ Downloads go to `docs_cache/` and never overwrite the original `renpy_en` / `ren
 
 ## Notes
 
-- Update check fails when opening `index.html` from `file://` (browser CORS); the desktop shells
-  perform it in the background.
+- Update check fails when opening `index.html` from `file://` (browser CORS); the WinUI app performs
+  it in the background and reports Gitee commits + the renpy.org version in a ContentDialog.
 - The first language switch parses the other index once (a few MB), then switching is instant.
 - Ren'Py and Chinese pages are aligned by slug; an `EN` badge in the sidebar means the page has no
   Chinese version and opens the English one.
