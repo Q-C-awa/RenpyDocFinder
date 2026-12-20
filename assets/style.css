@@ -1533,7 +1533,10 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   animation-delay: calc(var(--i) * 14ms);
 }
 
-.spinning svg { animation: spin 900ms linear infinite; }
+.spinning svg,
+.top-bar:has(#btnUpdate.spinning) ~ .layout [data-home-act="update"] svg {
+  animation: spin 900ms linear infinite;
+}
 
 /* —— 灵动细节 —— */
 /* 清除按钮出现时弹一下 */

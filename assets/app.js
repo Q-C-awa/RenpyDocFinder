@@ -2070,7 +2070,7 @@
 
   /* ---------------- 更新检测 ---------------- */
   function checkUpdates(manual) {
-    if (!META) return
+    if (!META || els.btnUpdate.classList.contains('spinning')) return
     var status = els.statusUpdate
     status.classList.remove('has-update')
     els.btnUpdate.classList.add('spinning')
