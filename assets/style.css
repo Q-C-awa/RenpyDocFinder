@@ -1126,16 +1126,16 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 .page-toc.stuck { border-bottom-color: var(--md-outline-variant); }
 /* 滑块粗细随窗口变化，拖动区域固定为 10px。 */
-.page-toc { --toc-thumb-size: 2px; }
-@media (min-width: 1366px) { .page-toc { --toc-thumb-size: 3px; } }
-@media (min-width: 1800px) { .page-toc { --toc-thumb-size: 4px; } }
+.page-toc { --toc-thumb-size: 3px; }
+@media (min-width: 1366px) { .page-toc { --toc-thumb-size: 4px; } }
+@media (min-width: 1800px) { .page-toc { --toc-thumb-size: 5px; } }
 .page-toc::-webkit-scrollbar { height: 10px; }
 .page-toc::-webkit-scrollbar-thumb {
   min-width: 44px;
   min-height: 0;
   border: 3px solid transparent;
-  border-top-width: clamp(3px, 7px - var(--toc-thumb-size), 4px);
-  border-bottom-width: clamp(3px, 6px - var(--toc-thumb-size), 4px);
+  border-top-width: max(3px, 7px - var(--toc-thumb-size));
+  border-bottom-width: min(3px, 7px - var(--toc-thumb-size));
   border-radius: 999px;
   background: color-mix(in srgb, var(--md-on-surface) 28%, transparent) content-box;
 }
