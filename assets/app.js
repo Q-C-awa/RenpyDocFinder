@@ -1133,7 +1133,7 @@
     })
     var codes = container.querySelectorAll('code')
     codes.forEach(function (c) {
-      if (c.closest('pre') || c.closest('.result-card')) return
+      if (c.closest('pre, .result-card, a[href]') || c.querySelector('a[href]')) return
       c.classList.add('copyable')
       c.title = '点击复制'
     })
@@ -2519,7 +2519,7 @@
     try { sel = window.getSelection().toString() } catch (err) { sel = '' }
     var pre = e.target.closest ? e.target.closest('pre') : null
     var a = e.target.closest ? e.target.closest('a') : null
-    var codeEl = e.target.closest ? e.target.closest('code.copyable') : null
+    var codeEl = e.target.closest ? e.target.closest('code.copyable, a[href] code') : null
     var docEl = e.target.closest ? e.target.closest('.doc-body') : null
     if (sel) {
       items.push({ label: '复制选中内容', icon: 'copy', action: function () { copyText(sel, '已复制') } })
@@ -2692,18 +2692,15 @@
         previewImage(e.target)
         return
       }
-      var codeEl = e.target.closest ? e.target.closest('code.copyable') : null
-      if (codeEl) {
-        copyText(codeEl.textContent, '已复制：' + codeEl.textContent)
+      // 索引条目通常是 <a><code>…</code></a>，必须先拦截原生页面跳转。
+      var a = e.target.closest('a[href]')
+      if (a) {
+        e.preventDefault()
+        handleDocLink(a.getAttribute('href'))
         return
       }
-      var a = e.target.closest('a')
-      if (!a) return
-      var href = a.getAttribute('href')
-      if (href) {
-        e.preventDefault()
-        handleDocLink(href)
-      }
+      var codeEl = e.target.closest('code.copyable')
+      if (codeEl) copyText(codeEl.textContent, '已复制：' + codeEl.textContent)
     }
     els.viewHome.addEventListener('click', docClick)
     /* 首页作者卡上的按钮动作 */
