@@ -975,8 +975,17 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
   background: var(--md-surface);
   padding: 12px;
 }
-.image-stage img { flex: none; margin: auto; cursor: zoom-in; border-radius: var(--radius-s); }
-.image-viewer.zoomed img { cursor: zoom-out; }
+.image-stage img {
+  flex: none;
+  margin: auto;
+  cursor: zoom-in;
+  border-radius: var(--radius-s);
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+.image-viewer.zoomed img { cursor: grab; }
+.image-viewer.zoomed img.dragging { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {
   .image-viewer::backdrop { transition: opacity var(--trans); }
   .image-viewer.closing::backdrop { opacity: 0; transition-duration: 170ms; }

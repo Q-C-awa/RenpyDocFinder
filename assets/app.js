@@ -2636,16 +2636,28 @@
       stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2
       stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2
     }
-    function toggleZoom() {
+    var gesture = null, lastTap = null
+    function toggleZoom(point) {
+      lastTap = null
       if (!picture.naturalWidth || viewer.classList.contains('closing')) return
       // 从当前可见位置过渡到最终布局，快速反向时不跳帧。
       var before = picture.getBoundingClientRect()
       var enlarged = viewer.classList.toggle('zoomed')
       zoom.textContent = enlarged ? '适应窗口' : '放大'
       fit()
-      if (motionPreference.matches || !picture.animate || !before.width) return
-      var after = picture.getBoundingClientRect()
+      picture.title = enlarged ? '拖动查看，双击还原' : '双击放大'
+      if (!before.width) return
       var panelScale = viewer.getBoundingClientRect().width / viewer.offsetWidth
+      var after = picture.getBoundingClientRect()
+      if (enlarged && point) {
+        // 保持双击处的图像内容位于指针下方，边缘由原生滚动范围限位。
+        var fx = (point.x - before.left) / before.width
+        var fy = (point.y - before.top) / before.height
+        stage.scrollLeft += (after.left + fx * after.width - point.x) / panelScale
+        stage.scrollTop += (after.top + fy * after.height - point.y) / panelScale
+        after = picture.getBoundingClientRect()
+      }
+      if (motionPreference.matches || !picture.animate) return
       var dx = (before.left - after.left) / panelScale
       var dy = (before.top - after.top) / panelScale
       zoomMotion = picture.animate([
@@ -2659,6 +2671,7 @@
       var figure = img.closest('figure')
       var caption = figure && figure.querySelector('figcaption')
       $('#imageCaption').textContent = (caption && caption.textContent.trim()) || img.alt || '图片预览'
+      picture.title = '双击放大'
       picture.alt = img.alt
       picture.src = img.currentSrc || img.src
       viewer.classList.remove('zoomed')
@@ -2670,8 +2683,46 @@
     }
     picture.addEventListener('load', fit)
     window.addEventListener('resize', fit)
-    zoom.addEventListener('click', toggleZoom)
-    picture.addEventListener('click', toggleZoom)
+    zoom.addEventListener('click', function () { toggleZoom() })
+
+    // 触屏交给浏览器原生滚动（包含惯性），鼠标和笔用指针捕获拖动。
+    function resetGesture() {
+      gesture = lastTap = null
+      picture.classList.remove('dragging')
+    }
+    picture.addEventListener('pointerdown', function (e) {
+      if (!e.isPrimary || e.button !== 0) { resetGesture(); return }
+      gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp,
+        left: stage.scrollLeft, top: stage.scrollTop, moved: false }
+      picture.setPointerCapture(e.pointerId)
+    })
+    picture.addEventListener('pointermove', function (e) {
+      if (!gesture || gesture.id !== e.pointerId) return
+      var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y
+      if (!gesture.moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 9 : 4)) return
+      gesture.moved = true
+      lastTap = null
+      if (e.pointerType === 'touch' || !viewer.classList.contains('zoomed')) return
+      picture.classList.add('dragging')
+      stage.scrollLeft = gesture.left - dx
+      stage.scrollTop = gesture.top - dy
+    })
+    picture.addEventListener('pointerup', function (e) {
+      if (!gesture || gesture.id !== e.pointerId) return
+      var tap = !gesture.moved && e.timeStamp - gesture.time < 350
+      gesture = null
+      picture.classList.remove('dragging')
+      if (!tap) { lastTap = null; return }
+      var point = { x: e.clientX, y: e.clientY, time: e.timeStamp, type: e.pointerType }
+      if (lastTap && point.type === lastTap.type && point.time - lastTap.time < 350 &&
+          Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < (point.type === 'touch' ? 28 : 8)) {
+        toggleZoom(point)
+      } else lastTap = point
+    })
+    picture.addEventListener('pointercancel', resetGesture)
+    picture.addEventListener('lostpointercapture', function () {
+      if (gesture) resetGesture()
+    })
     close.addEventListener('click', dismiss)
     viewer.addEventListener('cancel', function (e) {
       e.preventDefault()
@@ -2684,6 +2735,7 @@
       if (viewer.open) return
       if (zoomMotion) zoomMotion.cancel()
       zoomMotion = null
+      resetGesture()
       picture.removeAttribute('src')
       if (source && source.isConnected) source.focus({ preventScroll: true })
       source = null
