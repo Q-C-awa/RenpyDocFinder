@@ -280,8 +280,7 @@
       }
       function finishLoad() {
         var arr = window[globalName] || []
-        var pages = []
-        for (var i = 0; i < arr.length; i++) pages = pages.concat(arr[i])
+        var pages = [].concat.apply([], arr)
         /* 只有首页的正文随索引一起加载。 */
         for (var k = 0; k < pages.length; k++) {
           var pg = pages[k]
@@ -482,10 +481,25 @@
     return buildIndex(lang)
   }
 
+  var pendingIndex = { zh: null, en: null }
   function buildIndexWhenIdle(lang) {
-    var run = function () { try { ensureIndex(lang) } catch (e) { /* ignore */ } }
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 })
-    else setTimeout(run, 300)
+    var pages = state.data[lang]
+    if (!pages || state.idx[lang] || (pendingIndex[lang] && pendingIndex[lang].pages === pages)) return
+    var job = pendingIndex[lang] = { pages: pages, cursor: indexPages(lang, pages) }
+    function schedule() {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(step, { timeout: 150 })
+      else setTimeout(step, 16)
+    }
+    function step(deadline) {
+      if (pendingIndex[lang] !== job) return
+      if (state.data[lang] !== pages) { pendingIndex[lang] = null; return }
+      var end = performance.now() + 6
+      do {
+        if (job.cursor.next().done) { pendingIndex[lang] = null; return }
+      } while (performance.now() < end && (!deadline || deadline.timeRemaining() > 1))
+      schedule()
+    }
+    schedule()
   }
 
   function ensureLang(lang) {
@@ -501,6 +515,16 @@
   /* 索引构建 */
   function buildIndex(lang) {
     var pages = state.data[lang]
+    var job = pendingIndex[lang]
+    pendingIndex[lang] = null
+    /* 提前搜索时接着上次的位置建索引。 */
+    var cursor = job && job.pages === pages ? job.cursor : indexPages(lang, pages)
+    var result
+    do { result = cursor.next() } while (!result.done)
+    return result.value
+  }
+
+  function* indexPages(lang, pages) {
     var idx = {
       lang: lang,
       pages: pages,
@@ -539,6 +563,7 @@
           if (entry.wordSet[w]) continue
           entry.wordSet[w] = 1
           entry.words.push(w)
+          if (w.indexOf('.') === -1) continue
           var parts = w.split('.')
           for (j = 0; j < parts.length; j++) {
             if (parts[j] && parts[j] !== w && !entry.wordSet[parts[j]]) {
@@ -548,6 +573,7 @@
           }
         }
         idx.entries.push(entry)
+        if ((si + 1) % 8 === 0) yield
       }
       for (i = 0; i < (p.terms || []).length; i++) {
         var tm = p.terms[i]
@@ -556,6 +582,7 @@
         var key = te.name.toLowerCase()
         if (!Object.prototype.hasOwnProperty.call(idx.termByName, key)) idx.termByName[key] = te
       }
+      yield
     }
     state.idx[lang] = idx
     return idx
@@ -1042,8 +1069,8 @@
       var noOshs = rest.replace(/^oshs\/game\//, '')
       var cands = []
       if (isEn) {
-        cands.push('docs_cache/en/' + base)
         cands.push('assets/docimg/en/' + base)
+        cands.push('docs_cache/en/' + base)
         cands.push('../renpy_en/_images/' + base)
         cands.push('../renpy_en/_images/' + rest)
         cands.push('assets/docimg/en/' + rest)
@@ -1071,13 +1098,15 @@
       if (w) {
         img.style.maxWidth = /^\d+$/.test(w) ? w + 'px' : w
       }
+      cands = Array.from(new Set(cands))
       var idx = 0
       function tryNext() {
+        if (!img.isConnected) return
         if (idx >= cands.length) {
           var ph = document.createElement('span')
           ph.className = 'doc-img-missing'
           ph.innerHTML = iconRef('description') + '<span>图片未随文档附带：<code>' + esc(rest) +
-            '</code>（已尝试本地缓存与在线源；可运行 更新文档.bat 或 复制文档图片.bat 补齐）</span>'
+            '</code>（可联网更新文档后重试）</span>'
           if (img.parentNode) img.parentNode.replaceChild(ph, img)
           return
         }
@@ -1105,15 +1134,32 @@
   /* 文档插图和代码块 */
   function applyDocEnhance(container) {
     resolveDocImages(container)
+    if (container._codeObserver) container._codeObserver.disconnect()
     var pres = container.querySelectorAll('pre')
+    var observer = null
+    if (pres.length > 8 && window.IntersectionObserver) {
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (item) {
+          if (!item.isIntersecting) return
+          observer.unobserve(item.target)
+          if (item.target.isConnected) colorize(item.target)
+        })
+      }, { root: els.scroller, rootMargin: '700px 0px' })
+    }
+    container._codeObserver = observer
+    function colorize(pre) {
+      var lang = pre.dataset.codeLang
+      if (lang !== 'text') pre.innerHTML = highlightCode(pre.textContent, lang)
+      pre.dataset.hl = '1'
+    }
+    /* 先留好按钮和语言标签的位置，滚动到附近时只替换代码。 */
     pres.forEach(function (pre) {
-      if (pre.getAttribute('data-hl') === '1') return
-      pre.setAttribute('data-hl', '1')
+      if (pre.dataset.hl === '1') return
       var lang = guessCodeLang(pre.textContent, pre.getAttribute('data-lang') || 'renpy')
-      if (lang !== 'text') {
-        pre.innerHTML = highlightCode(pre.textContent, lang)
-      }
+      pre.dataset.codeLang = lang
       addCopyButton(pre, lang)
+      if (observer) observer.observe(pre)
+      else colorize(pre)
     })
     var codes = container.querySelectorAll('code')
     codes.forEach(function (c) {
@@ -1448,9 +1494,17 @@
   }
 
   function openPage(slug, lang, anchor, push) {
+    if (!state.data[lang]) {
+      ensureLang(lang).then(function () { openPage(slug, lang, anchor, push) }).catch(function () {})
+      return
+    }
     var page = pageOf(lang, slug)
     if (!page) {
       var other = lang === 'zh' ? 'en' : 'zh'
+      if (!state.data[other]) {
+        ensureLang(other).then(function () { openPage(slug, lang, anchor, push) }).catch(function () {})
+        return
+      }
       var page2 = pageOf(other, slug)
       if (page2) {
         toast('该页没有' + (other === 'en' ? '中文' : '英文') + '版本，已为你打开' + (other === 'en' ? '英文原文' : '中文译本'), 3600)
@@ -1549,27 +1603,21 @@
       if (s.id) tocHtml += '<button class="toc-chip" data-anchor="' + esc(s.id) + '" title="' + esc(s.title || '') + '">' + esc(s.title || s.id) + '</button>'
     }
     els.pageToc.innerHTML = tocHtml
-    els.pageToc.querySelectorAll('.toc-chip').forEach(function (c) {
-      c.addEventListener('click', function () {
-        /* 先选中点击的章节，滚动结束后再校正。 */
-        selectToc(c)
-        scrollToAnchor(c.getAttribute('data-anchor'))
-      })
-    })
 
     var navHtml = buildPageNav(lang, page.slug)
     els.pageBody.innerHTML = '<div class="doc-body">' + page.html + '</div>' + navHtml
     applyDocEnhance(els.pageBody)
     activeToc = null
-    els.pageToc.scrollLeft = 0
     tocTargets = []
     els.pageToc.querySelectorAll('.toc-chip').forEach(function (chip) {
       var id = chip.getAttribute('data-anchor')
-      var heading = els.pageBody.querySelector('[id="' + cssEscapeAttr(id) + '"]')
+      var heading = document.getElementById(id)
+      if (!heading || !els.pageBody.contains(heading)) heading = els.pageBody.querySelector('[id="' + cssEscapeAttr(id) + '"]')
       if (heading) tocTargets.push({ chip: chip, heading: heading })
     })
     playMotion(els.pageTitle, [{ opacity: .4, translate: '8px 0' }, { opacity: 1, translate: '0 0' }], 220)
     if (els.pageBody._motion) els.pageBody._motion.cancel()
+    els.pageToc.scrollLeft = 0
     if (reading) restoreReading(reading)
     else if (!anchor) playMotion(els.pageBody, [{ opacity: .5, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], 280)
     requestAnimationFrame(function () { updateActiveToc() })
@@ -1788,8 +1836,12 @@
     return mdToHtml(md)
   }
 
+  var homeSource = null
   function renderHome(retried) {
     var page = pageOf(state.lang, 'index')
+    if (!page && META.home && META.home[state.lang]) page = { html: META.home[state.lang] }
+    if (page && page.html && homeSource === META && els.viewHome.dataset.lang === state.lang) return
+    homeSource = null
     if (!page) {
       if (retried) {
         els.viewHome.innerHTML = '<div class="doc-body"><p>首页数据缺失（index 页面不存在），请重新构建索引。</p></div>'
@@ -1814,6 +1866,8 @@
     html += '<div class="readme-body clamped" id="homeReadme">' + homeReadmeHtml() + '</div></section>'
     html += '</div>'
     els.viewHome.innerHTML = html
+    homeSource = META
+    els.viewHome.dataset.lang = state.lang
     applyDocEnhance(els.viewHome)
     /* README 加载后只刷新预览，不重绘首页。 */
     if (!window.RPD_README) {
@@ -2128,21 +2182,6 @@
     if (!html) html = '<div class="nav-empty">目录为空</div>'
     els.sidebarNav.innerHTML = html
     els.sidebarCount.textContent = totalItems + ' 项'
-
-    els.sidebarNav.querySelectorAll('.nav-caption').forEach(function (c) {
-      c.addEventListener('click', function () {
-        var grp = c.closest('.nav-group')
-        grp.classList.toggle('collapsed')
-        var gi = grp.getAttribute('data-group')
-        collapsedGroups[state.lang + ':' + gi] = grp.classList.contains('collapsed')
-      })
-    })
-    els.sidebarNav.querySelectorAll('.nav-item').forEach(function (it) {
-      it.addEventListener('click', function () {
-        openPage(it.getAttribute('data-slug'), state.lang, null, true)
-      })
-    })
-    highlightSidebarActive(state.current ? state.current.slug : null)
   }
 
   function highlightSidebarActive(slug) {
@@ -2224,6 +2263,12 @@
     store.set('lang', lang)
     updateLangSeg()
     renderSidebar()
+    if (!state.data[lang]) {
+      loadLangData(lang).then(function () {
+        if (state.lang === lang) renderSidebar()
+        buildIndexWhenIdle(lang)
+      }).catch(function () { toast('文档索引加载失败') })
+    }
     if (state.mode === 'page' && state.current) {
       switchPageLanguage(lang)
     } else if (state.mode === 'home') {
@@ -2786,6 +2831,22 @@
 
   function bindEvents() {
     var previewImage = bindImageViewer()
+    els.sidebarNav.addEventListener('click', function (e) {
+      var item = e.target.closest('.nav-item, .nav-caption')
+      if (!item) return
+      if (item.classList.contains('nav-item')) {
+        openPage(item.dataset.slug, state.lang, null, true)
+        return
+      }
+      var group = item.closest('.nav-group')
+      collapsedGroups[state.lang + ':' + group.dataset.group] = group.classList.toggle('collapsed')
+    })
+    els.pageToc.addEventListener('click', function (e) {
+      var chip = e.target.closest('.toc-chip')
+      if (!chip) return
+      selectToc(chip)
+      scrollToAnchor(chip.dataset.anchor)
+    })
     var debouncedSearch = debounce(runSearch, 60)
     els.searchInput.addEventListener('input', debouncedSearch)
     /* 保留搜索词时，点击搜索框返回结果页。 */
@@ -3010,19 +3071,32 @@
     setProgress(true, 6)
 
     function boot() {
-      return ensureLang(state.lang).then(function () {
+      var initial = state.lang
+      if (META.home && META.home[initial] && state.mode === 'home') renderHome()
+      return ensureLang(initial).then(function () {
         renderSidebar()
-        renderHome()
-        buildIndexWhenIdle(state.lang)
+        if (state.mode === 'home') renderHome()
+        buildIndexWhenIdle(initial)
         /* 启动时距上次检查超过半小时才自动检查。 */
         var last = parseInt(store.get('lastCheck', '0'), 10)
         var shouldAuto = !last || (Date.now() - last) > 30 * 60 * 1000
         if (shouldAuto) setTimeout(function () { checkUpdates(false) }, 1500)
         /* 空闲时加载另一种语言。 */
         var prefetch = function () {
-          ensureLang(state.lang === 'zh' ? 'en' : 'zh').then(function () {
-            renderSidebar()
-            buildIndexWhenIdle(state.lang === 'zh' ? 'en' : 'zh')
+          var other = initial === 'zh' ? 'en' : 'zh'
+          if (state.data[other]) return
+          loadLangData(other).then(function () {
+            if (state.lang !== other) {
+              els.sidebarNav.querySelectorAll('.n-fallback').forEach(function (badge) {
+                var slug = badge.parentNode.dataset.slug
+                var page = pageOf(other, slug)
+                if (!page) return
+                badge.textContent = other === 'en' ? 'EN' : '中'
+                var title = badge.previousElementSibling
+                if (title && title.textContent === slug) title.textContent = page.title
+              })
+            }
+            buildIndexWhenIdle(other)
           }).catch(function () {})
         }
         if (typeof requestIdleCallback === 'function') requestIdleCallback(prefetch, { timeout: 8000 })

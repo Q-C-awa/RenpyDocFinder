@@ -30,9 +30,9 @@
       "index.html",
       "assets/**/*",
       "data/**/*",
-      "build/**/*",
-      "electron/**/*",
-      "docs_cache/**/*"
+      "build/core.js",
+      "build/build.mjs",
+      "electron/**/*"
     ],
     "win": {
       "icon": "build-res/icon.png",

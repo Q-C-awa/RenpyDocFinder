@@ -2,7 +2,7 @@
  * 在项目根目录执行 node build/build.mjs，默认先查 docs_cache。
  * 指定目录：node build/build.mjs --en-dir ../renpy_en --zh-dir ../renpy_cn/source --out-dir data
  */
-import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs'
 import { join, dirname, extname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -124,11 +124,18 @@ function build() {
   const enPagesOut = C.makePageChunks('en', enPages, args.chunkBytes)
 
   mkdirSync(args.outDir, { recursive: true })
-  for (const f of zhFilesOut.concat(enFilesOut, zhPagesOut, enPagesOut)) {
+  const files = zhFilesOut.concat(enFilesOut, zhPagesOut, enPagesOut)
+  for (const f of files) {
     writeFileSync(join(args.outDir, basename(f.name)), f.content, 'utf8')
   }
 
+  // 首页不等搜索分块加载完就能显示。
+  function homeHtml(pages) {
+    const page = pages.find(p => p.slug === 'index')
+    return page ? page.html : ''
+  }
   const metaObj = {
+    home: { zh: homeHtml(zhPages), en: homeHtml(enPages) },
     appVersion: '1.0.0',
     generated: new Date().toISOString(),
     generator: 'RenPyDoc core',
@@ -184,6 +191,14 @@ function build() {
     en: existsSync(readmeEn) ? readFileSync(readmeEn, 'utf8') : ''
   }
   writeFileSync(join(args.outDir, 'readme.js'), 'window.RPD_README = ' + JSON.stringify(readme) + ';\n', 'utf8')
+
+  // 分块数变少时，只清理本目录里不再使用的旧分块。
+  const active = new Set(files.map(f => basename(f.name)))
+  for (const name of readdirSync(args.outDir)) {
+    if (/^(zh|en)[.](chunk|pages)[.][0-9]+[.]js$/.test(name) && !active.has(name)) {
+      unlinkSync(join(args.outDir, name))
+    }
+  }
 
   const totalBytes = zhFilesOut.concat(enFilesOut).reduce((s, f) => s + C.byteLen(f.content), 0)
   console.log('')
