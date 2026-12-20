@@ -2651,6 +2651,18 @@
     })
     els.pageBody.addEventListener('click', docClick)
 
+    // 指针停在词条栏时，滚轮只横向浏览目录，到达两端也不带动正文。
+    els.pageToc.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) return
+      var bar = els.pageToc
+      var delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      if (!delta) return
+      e.preventDefault()
+      e.stopPropagation()
+      var unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? bar.clientWidth : 1
+      bar.scrollLeft += delta * unit
+    }, { passive: false })
+
     var tocRaf = 0
     function onScroller() {
       if (tocRaf) return
