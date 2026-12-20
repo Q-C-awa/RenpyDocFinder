@@ -1277,12 +1277,14 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transition: opacity var(--trans-fast);
 }
 .progress.on { opacity: 1; }
+.progress.syncing .progress-inner { transition: none; }
 .progress-inner {
   height: 100%;
-  width: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
   border-radius: 0 999px 999px 0;
   background: linear-gradient(90deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 55%, var(--mi-soft)));
-  transition: width var(--spring);
+  transition: transform var(--spring);
   box-shadow: 0 0 8px color-mix(in srgb, var(--md-primary) 55%, transparent);
 }
 
@@ -1377,14 +1379,16 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   margin-bottom: 8px;
 }
 .dlg-progress-head b {
+  flex: none;
+  min-width: 4ch;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--md-primary);
   transition: color var(--trans-fast);
 }
 .dlg-progress-track {
-  position: relative;
-  height: 8px;
+  height: 9px;
   border-radius: 999px;
   overflow: hidden;
   background: color-mix(in srgb, var(--md-primary) 12%, var(--md-surface-container-high));
@@ -1393,23 +1397,27 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   position: relative;
   display: block;
   height: 100%;
-  width: 0;
+  overflow: hidden;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 45%, var(--mi-soft)));
-  transition: width var(--spring);
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--md-primary), color-mix(in srgb, var(--md-primary) 52%, var(--mi-soft)));
 }
-.dlg-progress-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
-  animation: dlg-shine 1.3s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .dlg-progress:not(.done):not(.failed) .dlg-progress-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .34), transparent 75%);
+    animation: dlg-shine 1.3s ease-in-out infinite;
+  }
 }
-.dlg-progress.done .dlg-progress-fill::after { content: none; }
-.dlg-progress.done .dlg-progress-head b { color: var(--md-primary); }
+.dlg-progress.done .dlg-progress-fill { background: var(--md-primary); }
+.dlg-progress.failed .dlg-progress-fill { background: var(--md-error); }
+.dlg-progress.failed .dlg-progress-head b { color: var(--md-error); }
 @keyframes dlg-shine {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
+  from { transform: translateX(-80%); }
+  to { transform: translateX(80%); }
 }
 
 /* ============ 右键快捷菜单（MIUI 弹出层） ============ */

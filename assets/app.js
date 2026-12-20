@@ -100,11 +100,13 @@
     tryNext()
   }
 
+  var syncInProgress = false
   function setProgress(on, pct) {
+    if (syncInProgress) return
     var pb = $('#progressBar')
-    if (!on) { pb.classList.remove('on'); return }
+    if (!on) { pb.classList.remove('on', 'syncing'); return }
     pb.classList.add('on')
-    pb.querySelector('.progress-inner').style.width = (pct || 8) + '%'
+    pb.querySelector('.progress-inner').style.transform = 'scaleX(' + (pct || 8) / 100 + ')'
   }
 
   var CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
@@ -2101,21 +2103,80 @@
   }
 
   /* ---------------- 更新进度条 ---------------- */
-  /* 对话框内进度条：pct 0..100，stage 为当前阶段文字（下载文档 / 重建索引 / 写入本地） */
-  function setDlgProgress(pct, stage) {
-    if (!updateDlg) return
-    var box = updateDlg.querySelector('#dlgProgress')
-    if (!box) return
-    box.hidden = false
-    var p = Math.max(0, Math.min(100, Math.round(pct || 0)))
+  // 一次同步只有一个动画时钟；新进度从当前画面继续，不排队、不预估下载量。
+  function createSyncMeter(dialog) {
+    var box = dialog.querySelector('#dlgProgress')
     var fill = box.querySelector('#dlgFill')
-    var pctEl = box.querySelector('#dlgPct')
-    var stageEl = box.querySelector('#dlgStage')
-    if (fill) fill.style.width = p + '%'
-    if (pctEl) pctEl.textContent = p + '%'
-    if (stageEl && stage) stageEl.textContent = stage
-    box.classList.toggle('done', p >= 100)
+    var track = fill.parentNode
+    var label = box.querySelector('#dlgStage')
+    var number = box.querySelector('#dlgPct')
+    var bar = $('#progressBar')
+    var line = bar.querySelector('.progress-inner')
+    var current = 0, target = 0, frame = 0, last = 0, shown = -1
+    box.hidden = false
+    box.classList.remove('done', 'failed')
+    label.textContent = '正在连接…'
+    bar.classList.add('on', 'syncing')
+    paint(0)
+
+    function paint(value) {
+      current = value
+      var scale = 'scaleX(' + value / 100 + ')'
+      fill.style.transform = scale
+      line.style.transform = scale
+      var percent = value === 100 ? 100 : Math.min(99, Math.round(value))
+      if (percent === shown) return
+      shown = percent
+      number.textContent = percent + '%'
+      track.setAttribute('aria-valuenow', String(percent))
+    }
+    function step(now) {
+      frame = 0
+      // 按实际帧间隔追赶目标，刷新率和上报频率不影响动画速度。
+      var dt = Math.max(0, now - last)
+      last = now
+      var next = target - (target - current) * Math.exp(-dt / (target === 100 ? 36 : 78))
+      if (target - next < 0.05 || motionPreference.matches) {
+        paint(target)
+        if (target === 100) box.classList.add('done')
+        return
+      }
+      paint(next)
+      frame = requestAnimationFrame(step)
+    }
+    function advance(value) {
+      target = value
+      if (motionPreference.matches || document.hidden) {
+        cancelAnimationFrame(frame)
+        frame = 0
+        paint(target)
+        if (target === 100) box.classList.add('done')
+      } else if (!frame) {
+        last = performance.now()
+        frame = requestAnimationFrame(step)
+      }
+    }
+    return {
+      update: function (pct, stage) {
+        var value = Math.min(99, Number(pct))
+        if (!Number.isFinite(value) || value < target) return
+        if (stage && label.textContent !== stage) label.textContent = stage
+        if (value > target) advance(value)
+      },
+      complete: function () {
+        label.textContent = '同步完成'
+        advance(100)
+      },
+      fail: function () {
+        cancelAnimationFrame(frame)
+        paint(target)
+        label.textContent = '同步失败'
+        box.classList.add('failed')
+        bar.classList.remove('on', 'syncing')
+      }
+    }
   }
+
 
   /* 订阅外壳上报的进度：
      - Electron：preload 暴露 onProgress
@@ -2132,7 +2193,7 @@
     if (api && typeof api.sync_progress === 'function') {
       timer = setInterval(function () {
         api.sync_progress().then(function (p) {
-          if (p && p.running) cb(p.pct, p.stage)
+          if (p && p.running && window.__rpdProgressCb === cb) cb(p.pct, p.stage)
         }).catch(function () { /* ignore */ })
       }, 500)
     }
@@ -2157,6 +2218,7 @@
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d) }, 200)
   }
   function showUpdateDialog(info) {
+    if (syncInProgress) return
     hideUpdateDialog()
     var zhOut = !!(info.zh && info.zh.date && new Date(info.zh.date).getTime() > new Date(META.generated).getTime())
     var enOut = !!(info.en && info.en.version && String(info.en.version) !== String(META.docEn.version))
@@ -2171,7 +2233,7 @@
     html += '<div style="margin-top:10px">是否立即同步更新本地索引？同步会重新下载文档并重建搜索索引，完成后自动刷新。</div></div>'
     html += '<div class="dlg-progress" id="dlgProgress" hidden>' +
       '<div class="dlg-progress-head"><span id="dlgStage">准备中…</span><b id="dlgPct">0%</b></div>' +
-      '<div class="dlg-progress-track"><span class="dlg-progress-fill" id="dlgFill"></span></div>' +
+      '<div class="dlg-progress-track" role="progressbar" aria-label="文档同步" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="dlg-progress-fill" id="dlgFill"></span></div>' +
       '</div>'
     html += '<div class="dialog-status" id="dlgStatus"></div>'
     html += '<div class="dialog-actions">'
@@ -2192,42 +2254,51 @@
       commitBtn.addEventListener('click', function () { openExternal(info.zh.url) })
     }
     syncBtn.addEventListener('click', function () {
+      if (syncInProgress) return
+      syncInProgress = true
       syncBtn.disabled = true
       syncBtn.textContent = '同步中…'
       statusEl.textContent = '正在下载最新文档并重建索引，请稍候…'
-      setDlgProgress(2, '正在连接…')
-      setProgress(true, 6)
+      var meter = createSyncMeter(scrim)
+      var listening = true
       var stop = onSyncProgress(function (pct, label) {
-        setDlgProgress(pct, label)
-        setProgress(true, 6 + Math.max(0, Math.min(100, pct || 0)) * 0.9)
+        if (listening) meter.update(pct, label)
       })
-      function finish() { if (stop) stop(); setProgress(false) }
-      syncDocs().then(function (res) {
-        if (res && res.ok) {
-          setDlgProgress(100, '同步完成，正在重新加载…')
-          statusEl.textContent = '同步完成，正在重新加载文档…'
-          if (res.dataUrl) {
-            return reloadWithBase(res.dataUrl).then(function () { finish(); hideUpdateDialog() })
-          }
-          finish()
-          setTimeout(function () { location.reload() }, 500)
+      function unsubscribe() {
+        if (!listening) return
+        listening = false
+        stop()
+      }
+      function fail(message) {
+        unsubscribe()
+        meter.fail()
+        syncInProgress = false
+        syncBtn.disabled = false
+        syncBtn.textContent = '重新同步'
+        statusEl.textContent = message || '同步失败，请稍后重试。'
+      }
+      Promise.resolve().then(syncDocs).then(function (res) {
+        unsubscribe()
+        if (!res || !res.ok) {
+          fail(res && res.message)
+          if (res && res.reason === 'unsupported') openExternal('https://gitee.com/kurororo666/Renpydoc-ranslate')
           return
         }
-        finish()
-        syncBtn.disabled = false
-        syncBtn.textContent = '立即同步'
-        setDlgProgress(0, '同步失败')
-        var msg = (res && res.message) ? res.message : '同步失败，请稍后重试。'
-        statusEl.textContent = msg
-        if (res && res.reason === 'unsupported') {
-          openExternal('https://gitee.com/kurororo666/Renpydoc-ranslate')
-        }
+        statusEl.textContent = '正在载入最新文档…'
+        meter.update(99, '正在载入文档…')
+        return (res.dataUrl ? reloadWithBase(res.dataUrl) : Promise.resolve()).then(function () {
+          meter.complete()
+          statusEl.textContent = '文档已更新'
+          syncBtn.textContent = '同步完成'
+          setTimeout(function () {
+            syncInProgress = false
+            setProgress(false)
+            if (!res.dataUrl) location.reload()
+            else if (updateDlg === scrim) hideUpdateDialog()
+          }, 500)
+        })
       }).catch(function (err) {
-        finish()
-        syncBtn.disabled = false
-        syncBtn.textContent = '立即同步'
-        setDlgProgress(0, '同步失败')
-        statusEl.textContent = '同步失败：' + esc(err && err.message ? err.message : err)
+        fail('同步失败：' + (err && err.message ? err.message : err))
       })
     })
     scrim.addEventListener('click', function (e) {
