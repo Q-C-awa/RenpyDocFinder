@@ -45,15 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
-/**
- * 手机版外壳（界面层）：Compose + Miuix（MIUI / HyperOS 原生组件库）。
- *
- * 网页正文仍然由 WebView 承载（和电脑版同一套页面），这里用 Miuix 负责外壳部分：
- *  · 启动时的「正在准备文档」加载页（InfiniteProgressIndicator + 状态文字）
- *  · 崩溃日志对话框（OverlayDialog）
- *  · 主题配色与系统栏图标（深浅色跟随网页主题）
- * 系统栏是透明的（真·边到边），尺寸由 WebShell 换算成 CSS 变量推给网页。
- */
+/** WebView 显示文档，Compose 负责加载页、崩溃提示和系统栏配色。 */
 class MainActivity : ComponentActivity() {
 
     private lateinit var shell: WebShell
@@ -66,7 +58,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        /* 真·边到边：系统栏透明，网页铺满整屏，尺寸通过 CSS 变量交给网页留白 */
+        /* 系统栏透明，网页根据实际尺寸留出边距。 */
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         run {
@@ -86,7 +78,7 @@ class MainActivity : ComponentActivity() {
         )
         shell.installCrashHandler()
 
-        /* 系统栏尺寸 → CSS 变量（--shell-top/bottom/left/right） */
+        /* 将系统栏尺寸传给网页。 */
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             shell.pushInsets(bars.left, bars.top, bars.right, bars.bottom)
@@ -104,13 +96,13 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(MiuixTheme.colorScheme.surface),
                 ) {
-                    /* 网页正文：整屏 WebView（布局与之前完全一致，只是外壳换成了 Miuix） */
+                    /* 文档页面 */
                     AndroidView(
                         factory = { context -> shell.buildWebView(context) },
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    /* 启动加载页：Miuix 的环形进度 + 阶段文字 */
+                    /* 加载页 */
                     AnimatedVisibility(
                         visible = loading,
                         enter = fadeIn(tween(220)),
@@ -120,13 +112,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                /* 崩溃日志：Miuix 对话框 */
+                /* 崩溃日志 */
                 val crashContent = crashText ?: crash
                 if (crashContent != null) {
                     CrashDialog(text = crashContent) { crashText = null }
                 }
 
-                /* 返回键：先让网页处理（关侧边栏 / 退出页面），处理不了才退出 App */
+                /* 网页未处理返回键时才退出应用。 */
                 BackHandler {
                     shell.handleBack { handled -> if (!handled) finish() }
                 }
@@ -143,7 +135,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** 状态栏 / 导航栏图标颜色跟随网页主题（浅色页面用深色图标） */
+    /** 浅色主题使用深色系统栏图标。 */
     private fun applySystemBarIcons(dark: Boolean) {
         try {
             WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -154,7 +146,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 启动加载页：纯 Miuix 组件，跟随 MiuixTheme 的配色 */
+/** 文档加载页 */
 @Composable
 private fun LoadingPane(stage: String) {
     Box(
@@ -187,7 +179,7 @@ private fun LoadingPane(stage: String) {
     }
 }
 
-/** 崩溃日志对话框：Miuix OverlayDialog + 按钮 */
+/** 崩溃日志对话框 */
 @Composable
 private fun CrashDialog(text: String, onClose: () -> Unit) {
     val context = LocalContext.current

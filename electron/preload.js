@@ -1,11 +1,11 @@
-/* RenPyDoc Finder — Electron preload：向页面注入更新检测与同步更新桥 */
+/* 网页调用的 Electron 接口 */
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('renpyDocUpdate', {
   check: function () { return ipcRenderer.invoke('rpd:update-check') },
   syncDocs: function (payload) { return ipcRenderer.invoke('rpd:sync-docs', payload) },
   openExternal: function (url) { return ipcRenderer.invoke('rpd:open-external', url) },
-  /* 同步进度订阅：返回取消订阅函数 */
+  /* 返回的函数用于取消进度监听。 */
   onProgress: function (cb) {
     if (typeof cb !== 'function') return function () {}
     var handler = function (event, data) {

@@ -1,10 +1,4 @@
-/* ============================================================
- * RenPyDoc core parser
- * 无依赖的纯 JS 解析器：EN Sphinx HTML -> 精简 HTML + 分节 + API 词条
- *                        CN reStructuredText -> 精简 HTML + 分节 + API 词条
- * 同时供 build.mjs（Node 命令行构建）与浏览器内构建器使用。
- * 文件内不使用反引号字符（用于生成器的安全嵌入）。
- * ============================================================ */
+/* 中英文文档解析。Node 和 WebView 共用此文件，嵌入脚本时不能使用反引号。 */
 (function (global) {
   'use strict'
 
@@ -73,7 +67,7 @@
     return String(s).replace(/\r\n?/g, '\n').split('\n')
   }
 
-  /* 代码块去缩进：去掉公共前导空格、首尾空行与行尾空白 */
+  /* 去掉代码块的公共缩进和首尾空行。 */
   function dedentCode(s) {
     var lines = splitLines(s)
     while (lines.length && lines[0].trim() === '') lines.shift()
@@ -93,7 +87,7 @@
     return lines.join('\n')
   }
 
-  /* ---------------- EN: Sphinx HTML ---------------- */
+  /* 英文文档（Sphinx HTML） */
 
   function mapCodeLang(l) {
     l = String(l || '').toLowerCase()
@@ -434,7 +428,7 @@
     }
   }
 
-  /* ---------------- CN: reStructuredText ---------------- */
+  /* 中文文档（reStructuredText） */
 
   var HEADING_CHARS = '=-~^"\u0027\u0060:._*+#' + "'"
   var HEADING_LEVEL = {
@@ -495,7 +489,7 @@
   var ADMONITION_SET = {}
   Object.keys(ADMONITION_TITLES).forEach(function (k) { ADMONITION_SET[k] = 1 })
 
-  /* 跨文件标签解析：label -> 定义它的页面 slug */
+  /* 记录标签所在的页面，供跨页引用使用。 */
   var ZH_LABELS = null
   var ZH_CURRENT = ''
   var ZH_LIT_LANG = 'renpy'
@@ -890,7 +884,7 @@
     return { html: html, next: j }
   }
 
-  /* 定义列表：词条 + 缩进的定义块（RST 最常见的结构，必须保留换行） */
+  /* 定义列表保留原来的换行。 */
   function tryDefinitionList(lines, i) {
     var base = lines[i].search(/\S/)
     var first = lines[i]
@@ -910,7 +904,7 @@
       if (isRule(l) || headingAt(lines, j)) break
       if (/^\s*\.\./.test(l)) break
       if (/^\s*(?:[-*+]|\d+[.)]|\(\d+\))\s+/.test(l)) break
-      /* 找下一个非空行，必须缩进更深才算“词条 + 定义” */
+      /* 下一行非空内容的缩进必须比词条深。 */
       var k = j + 1
       while (k < lines.length && lines[k].trim() === '') k++
       if (k >= lines.length || lines[k].search(/\S/) <= base) break
@@ -973,7 +967,7 @@
           var arg = dm[2].trim()
           if (TERM_KINDS[dn] || dn === 'rubric') break
           if (dn === 'highlight') {
-            /* .. highlight:: lang —— 只设置后续字面块的默认语言 */
+            /* highlight 只影响后续代码块的默认语言。 */
             ZH_LIT_LANG = mapCodeLang(arg.split(/\s+/)[0] || 'renpy')
             var kh = j + 1
             while (kh < lines.length) {
@@ -986,7 +980,7 @@
             continue
           }
           if (dn === 'ifconfig' || dn === 'only') {
-            /* 条件内容：无法求值时直接完整呈现，避免丢失 */
+            /* 无法判断条件时保留原文。 */
             var condInner = []
             var kc = j + 1
             while (kc < lines.length) {
@@ -1021,7 +1015,7 @@
             }
           }
           if (dn === 'raw') {
-            /* .. raw:: html —— 内容直接呈现（文档自带的少量 HTML 片段） */
+            /* 保留 raw 指令中的 HTML。 */
             var rawLines = []
             var kr = j + 1
             while (kr < lines.length) {
@@ -1040,7 +1034,7 @@
             continue
           }
           if (dn === 'include') {
-            /* 引用的片段文件不在本地文档中时，明确标注而不是静默消失 */
+            /* 找不到引用文件时在原处显示文件名。 */
             html += '<p class="doc-missing-part">该节内容引用了片段文件 <code>' + escapeHtml(arg) + '</code>' +
               '（本地文档未附带该文件，故此处无内容）</p>'
             text += ' ' + arg
@@ -1411,7 +1405,7 @@
     }
   }
 
-  /* ---------------- 导航结构提取（原版侧边栏目录） ---------------- */
+  /* 文档目录 */
 
   function parseEnNav(html) {
     var groups = []
@@ -1480,9 +1474,9 @@
     return { groups: groups, extras: extras }
   }
 
-  /* ---------------- 分块与元数据 ---------------- */
+  /* 分块与元数据 */
 
-  /* 安全字面量：JSON 直接作为 JS 数组字面量输出（省掉字符串转义层与一次 JSON.parse） */
+  /* 直接输出数组，加载时不需要再调用 JSON.parse。 */
   function toJsLiteral(json) {
     return String(json).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
   }
@@ -1512,7 +1506,7 @@
     })
   }
 
-  /* 索引层：结构 + 分节 + 词条（不含正文）；首页正文内联，首屏可立即渲染 */
+  /* 索引里只附带首页正文。 */
   function makeIndexChunks(langKey, pages, maxBytes) {
     var items = pages.map(function (pg) {
       var o = {
@@ -1528,7 +1522,7 @@
     return packChunks(langKey, 'RPD_' + langKey.toUpperCase() + '_CHUNKS', langKey + '.chunk', items, maxBytes)
   }
 
-  /* 正文层：按页存放 HTML，首次打开文档页时按需加载 */
+  /* 其余页面的正文单独分块。 */
   function makePageChunks(langKey, pages, maxBytes) {
     var items = pages
       .filter(function (pg) { return pg.slug !== 'index' })

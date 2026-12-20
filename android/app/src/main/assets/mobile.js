@@ -1,6 +1,4 @@
-/* RenpyDoc 手机端适配（在电脑版 app.js 之后加载）
- * 需求：顶栏的语言切换、主题切换、更新文档按钮移动到侧边栏。
- * 做法：直接把已有 DOM 节点搬进侧边栏底部——搬移而不是克隆，所以电脑版原有的事件监听全部保留。 */
+/* 手机端布局。在 app.js 之后执行，移动原有控件以保留事件监听。 */
 (function () {
   'use strict'
 
@@ -10,7 +8,6 @@
     var update = document.getElementById('btnUpdate')
     if (!lang || !theme || !update) return false
 
-    /* 优先放侧边栏底部；万一没有就退回侧边栏顶部 */
     var host = document.querySelector('.sidebar-foot') ||
       document.querySelector('.sidebar') ||
       document.querySelector('#sidebar')
@@ -28,15 +25,14 @@
     return true
   }
 
-  /* 网页主题变化时，同步系统状态栏/导航栏图标颜色 */
+  /* 系统栏图标跟随网页主题。 */
   function syncShellTheme() {
     if (typeof Android === 'undefined' || !Android.shellTheme) return
     var dark = document.documentElement.getAttribute('data-theme') === 'dark'
     try { Android.shellTheme(dark) } catch (e) { /* ignore */ }
   }
 
-  /* 章节芯片条：搬进顶栏固定显示（手机 WebView 里 position: sticky 不可靠）
-     PC 的 app.js 持有的是同一个节点引用，搬移后跳转、高亮、点击全部照常工作。 */
+  /* 将原章节栏放进顶栏，保留 app.js 对它的引用。 */
   function pinTocBar() {
     var toc = document.getElementById('pageToc')
     var bar = document.querySelector('.top-bar')
@@ -59,9 +55,7 @@
     } catch (e) { /* ignore */ }
   }
 
-  /* 全屏水波纹：只在品牌按钮上生效，从手指位置扩散出一圈直到铺满整屏。
-     其它按钮（图标按钮 / 列表项 / 结果卡 / 标签 / 目录项等）只用按钮自身的局部水波，
-     否则点哪儿都刷一层全屏，太吵。想让别的按钮也有，把选择器加进 SELECTOR 即可。 */
+  /* 只有首页按钮使用全屏水波纹。 */
   function initFullRipple() {
     if (document.querySelector('.full-ripple-layer')) return
     var layer = document.createElement('div')
@@ -73,7 +67,7 @@
     function spawn(x, y) {
       var vw = window.innerWidth
       var vh = window.innerHeight
-      /* 半径取到最远的那个角，保证一定铺满整屏 */
+      /* 半径取触点到最远屏幕角的距离。 */
       var r = Math.sqrt(Math.pow(Math.max(x, vw - x), 2) + Math.pow(Math.max(y, vh - y), 2))
       var ink = document.createElement('span')
       ink.className = 'full-ripple-ink'
@@ -103,7 +97,7 @@
       })
     } catch (e) { /* ignore */ }
     if (relocate()) return
-    /* 侧边栏是按需渲染的，稍后再试几次 */
+    /* 侧栏可能还没渲染。 */
     var tries = 0
     var timer = setInterval(function () {
       tries++

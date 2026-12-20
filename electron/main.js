@@ -1,6 +1,4 @@
-/* RenPyDoc Finder — Electron 主进程
- * 提供：本地窗口加载 + 后台更新检测（绕过浏览器 CORS）+ 外部链接打开。
- */
+/* 桌面窗口和文档更新 */
 const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('electron')
 const https = require('https')
 const path = require('path')
@@ -8,7 +6,7 @@ const fs = require('fs')
 const { spawn } = require('child_process')
 const { pathToFileURL } = require('url')
 
-/* 启动优化：关闭与本地离线文档无关的 Chromium 特性，减少冷启动工作量（不影响界面与功能） */
+/* 离线文档不使用这些 Chromium 功能。 */
 try {
   app.commandLine.appendSwitch('disable-features',
     'MediaRouter,OptimizationHints,Translate,AutofillServerCommunication,InterestFeedContentSuggestions')
@@ -69,7 +67,7 @@ function httpGetBuffer(url, timeoutMs) {
   })
 }
 
-/* 同步进度：主进程把阶段与百分比推给页面（页面里的对话框进度条直接消费） */
+/* 通知页面更新同步进度。 */
 function reportSync(pct, label) {
   try {
     BrowserWindow.getAllWindows().forEach(function (w) {
@@ -104,7 +102,7 @@ async function downloadAll(items, workers, onTick) {
   return { ok: ok, failed: failed }
 }
 
-/* 依次尝试多个候选地址，第一个成功的写入 dest */
+/* 多个地址共用一个目标文件，下载成功后不再尝试。 */
 async function downloadFirst(urls, dest) {
   for (const url of urls) {
     try {
@@ -139,7 +137,7 @@ async function downloadMany(items, workers, onTick) {
   return { ok: ok, failed: failed }
 }
 
-/* 收集并下载文档引用的图片：中文按 RST 引用，英文按 _images 引用 */
+/* 中文图片路径取自 RST，英文图片在 _images 下。 */
 async function collectImages(cacheZh, cacheEn) {
   const items = []
   try {
@@ -188,7 +186,7 @@ async function collectImages(cacheZh, cacheEn) {
 
 let syncing = false
 
-/* 同步文档：下载最新中英文文档 -> 用内置构建脚本重建索引 -> 返回新数据目录 */
+/* 下载文档并重建索引 */
 async function syncDocs(payload) {
   if (syncing) return { ok: false, message: '已有同步任务在进行中' }
   syncing = true
@@ -224,7 +222,6 @@ async function syncDocs(payload) {
     if (dl.ok === 0) {
       return { ok: false, message: '下载失败，请检查网络后重试' }
     }
-    /* 文档引用到的图片也一起补齐 */
     reportSync(61, '补齐文档图片…')
     const imgs = await collectImages(cacheZh, cacheEn)
 
@@ -290,7 +287,7 @@ async function checkUpdates() {
   return out
 }
 
-/* 图标解析：优先 PNG（打包脚本由 GIF 生成），其次 ICO，最后退回 GIF */
+/* 窗口图标按 PNG、ICO、GIF 的顺序查找。 */
 function resolveIconPath() {
   const dir = path.join(__dirname, '..', 'assets', 'ico')
   const candidates = ['window-icon.png', 'window-icon.ico', 'window-icon.gif']
@@ -303,7 +300,7 @@ function resolveIconPath() {
   return undefined
 }
 
-/* 崩溃与未捕获异常：写日志并在界面上弹窗，避免“闪退”没有任何提示 */
+/* 记录崩溃日志并提示用户。 */
 function reportFatal(where, err) {
   const text = '[' + new Date().toISOString() + '] ' + where + '\n' +
     (err && err.stack ? err.stack : String(err)) + '\n'
@@ -324,7 +321,7 @@ process.on('uncaughtException', function (err) { reportFatal('uncaughtException'
 process.on('unhandledRejection', function (err) { reportFatal('unhandledRejection', err) })
 
 function createWindow() {
-  /* 窗口底色跟随系统深浅色，避免首帧出现白块或黑块 */
+  /* 窗口底色与系统主题一致，避免启动时闪屏。 */
   var bg = '#f7f7f7'
   try { bg = nativeTheme.shouldUseDarkColors ? '#000000' : '#f7f7f7' } catch (e) { /* ignore */ }
   const win = new BrowserWindow({
@@ -346,7 +343,7 @@ function createWindow() {
       v8CacheOptions: 'bypassHeatCheck'      /* 首次运行即写入 V8 代码缓存，二次启动更快 */
     }
   })
-  /* 首帧就绪即显示（正常情况下数百毫秒内）；异常时兜底强制显示 */
+  /* 未收到 ready-to-show 时也要显示窗口。 */
   var shown = false
   var reveal = function () {
     if (shown || win.isDestroyed()) return
@@ -355,7 +352,7 @@ function createWindow() {
   }
   win.once('ready-to-show', reveal)
   setTimeout(reveal, 2500)
-  /* 固定窗口标题，避免被页面 title 覆盖 */
+  /* 不使用网页标题作为窗口名。 */
   win.on('page-title-updated', function (e) { e.preventDefault() })
   win.webContents.on('did-finish-load', function () {
     try { win.setTitle('Renpy文档查询') } catch (e) { /* ignore */ }

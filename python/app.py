@@ -111,7 +111,7 @@ def create_site():
 class Api:
     """暴露给页面 JS 的 API。"""
 
-    # 同步进度（页面每 0.5s 轮询一次 sync_progress）
+    # 页面每隔 0.5 秒查询一次同步进度。
     _progress = {"running": False, "pct": 0, "stage": ""}
 
     def _set_progress(self, pct, stage):
@@ -299,7 +299,6 @@ class Api:
         if ok == 0:
             return {"ok": False, "message": "下载失败，请检查网络后重试"}
 
-        # 文档引用到的图片也一起补齐
         self._set_progress(62, "补齐文档图片…")
         img_ok, img_fail = self._collect_images(cache_zh, cache_en)
 
@@ -338,7 +337,7 @@ def main():
     site = create_site()
     api = Api()
     try:
-        # 窗口底色与页面一致，避免首帧前出现纯白块（旧版 pywebview 无此参数）
+        # 窗口底色与页面一致。旧版 pywebview 不支持 background_color。
         win = webview.create_window(
             "Renpy文档查询",
             site,

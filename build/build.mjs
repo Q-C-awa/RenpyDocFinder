@@ -1,12 +1,7 @@
-/* ============================================================
- * RenPyDoc Finder — Node 构建脚本（零依赖，Node >= 18）
- * 用法：
- *   node build.mjs                     # 使用默认路径
- *   node build.mjs --en-dir ../renpy_en --zh-dir ../renpy_cn/source --out-dir data
- * 输出：data/meta.js + data/<lang>.chunk.N.js + data/manifest.json
- * 默认优先读取 docs_cache/（由 update_docs 更新下载），
- * 否则回退到工作目录旁的 renpy_en / renpy_cn/source。
- * ============================================================ */
+/* 构建离线文档（Node.js 18 及以上）
+ * 在项目根目录执行 node build/build.mjs，默认先查 docs_cache。
+ * 指定目录：node build/build.mjs --en-dir ../renpy_en --zh-dir ../renpy_cn/source --out-dir data
+ */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join, dirname, extname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +10,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(__dirname, '..')
 const workRoot = join(appRoot, '..')
 
-/* core.js 为无依赖纯脚本，直接以 new Function 载入 */
+/* core.js 也在 WebView 里运行，不依赖 Node 模块。 */
 const coreSrc = readFileSync(join(__dirname, 'core.js'), 'utf8')
 new Function(coreSrc)()
 const C = globalThis.RPDCore
@@ -81,7 +76,7 @@ function build() {
   const zhFiles = []
   let zhNav = { groups: [], extras: [] }
 
-  /* 第一遍：收集全部  .. _label: 所属页面，用于跨文件 :ref: 解析 */
+  /* 先记录所有标签的位置，才能解析跨文件的 :ref:。 */
   const zhLabelMap = {}
   for (const f of listFiles(args.zhDir, '.rst')) {
     const slug = basename(f, '.rst')
@@ -104,7 +99,7 @@ function build() {
   C.setZhLinkContext(null, '')
   zhPages.sort((a, b) => a.slug.localeCompare(b.slug))
 
-  /* 英文 API 词条并入中文索引，中文界面可直接搜英文名 */
+  /* 中文文档也可以按英文 API 名称搜索。 */
   const enBySlug = {}
   for (const p of enPages) enBySlug[p.slug] = p
   let aliases = 0
@@ -133,7 +128,6 @@ function build() {
     writeFileSync(join(args.outDir, basename(f.name)), f.content, 'utf8')
   }
 
-  /* 直接构造 meta（含原版侧边目录 nav） */
   const metaObj = {
     appVersion: '1.0.0',
     generated: new Date().toISOString(),
@@ -182,7 +176,7 @@ function build() {
   }
   writeFileSync(join(args.outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8')
 
-  /* README 预览数据：首页的「README 预览」卡片用它渲染（离线也能看，不依赖网络） */
+  /* 首页离线预览用的 README。 */
   const readmeZh = join(appRoot, 'README.zh-CN.md')
   const readmeEn = join(appRoot, 'README.md')
   const readme = {

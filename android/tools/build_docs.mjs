@@ -1,22 +1,8 @@
-/* ============================================================
- * RenpyDoc Finder 手机版 —— 文档数据打包脚本
- *
- * 把桌面版已经生成好的 data/（meta.js + 索引层分块 + 正文层分块）
- * 转换成 Android 工程里的 assets：
- *
- *   android/app/src/main/assets/docs/meta.json          元信息 + 侧边目录
- *   android/app/src/main/assets/docs/index-zh.ndjson    索引层（每行一页，供搜索）
- *   android/app/src/main/assets/docs/index-en.ndjson
- *   android/app/src/main/assets/docs/home-zh.html       首页正文
- *   android/app/src/main/assets/docs/home-en.html
- *   android/app/src/main/assets/docs/html/<lang>/<slug>.html   文章正文（按需读取）
- *   android/app/src/main/assets/docimg/<lang>/<file>    文档图片（--images 时下载）
- *
- * 用法：
- *   node android/tools/build_docs.mjs                 # 复用桌面版 data/，不下载图片
- *   node android/tools/build_docs.mjs --images        # 同时补齐文档图片
- *   node android/tools/build_docs.mjs --data-dir <目录> --out-dir <目录>
- * ============================================================ */
+/* 将 data 里的文档分块转成 Android 资源。
+ * 搜索索引按页写入 NDJSON，正文按语言和 slug 单独保存。
+ * node android/tools/build_docs.mjs [--images] [--data-dir <目录>] [--out-dir <目录>]
+ * 只有指定 --images 时才下载图片。
+ */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, copyFileSync } from 'node:fs'
 import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,7 +31,7 @@ function parseArgs(argv) {
   return args
 }
 
-/* 在沙箱里执行桌面版的 chunk 文件，取出 push 进去的页数组 */
+/* 在独立上下文中读取分块脚本写入的页面数组。 */
 function loadChunks(file) {
   const src = readFileSync(file, 'utf8')
   const sandbox = { window: {} }
@@ -167,7 +153,7 @@ async function collectImages(pagesByLang, assetsDir) {
   return { ok: ok, fail: fail, total: entries.length }
 }
 
-/* 把桌面版目录里只有 slug 的条目，用索引层的真实标题补全（中文目录显示中文名） */
+/* 目录项缺少标题时按 slug 查询。 */
 function resolveNav(nav, titleMap) {
   if (!nav) return { groups: [] }
   const out = {}
@@ -199,7 +185,7 @@ async function main() {
   console.log('数据来源：' + args.dataDir)
   console.log('输出去向：' + args.outDir)
 
-  /* 清掉上一次的产物，避免残留旧分块 */
+  /* 清除上次构建的分块。 */
   for (const sub of ['html', 'index-zh.ndjson', 'index-en.ndjson', 'home-zh.html', 'home-en.html', 'meta.json']) {
     rmSync(join(args.outDir, sub), { recursive: true, force: true })
   }
@@ -217,7 +203,7 @@ async function main() {
       continue
     }
 
-    /* 索引层：标题 / 分节 / 词条 / 首页正文 */
+    /* 读取索引 */
     const pages = []
     for (const name of chunkFiles) {
       const file = join(args.dataDir, basename(name))
@@ -232,7 +218,7 @@ async function main() {
     }
     titlesByLang[lang] = titleMap
 
-    /* 正文层：每页 HTML */
+    /* 读取正文 */
     const htmlBySlug = new Map()
     for (const name of pageFiles) {
       const file = join(args.dataDir, basename(name))
@@ -255,7 +241,7 @@ async function main() {
     }
     writeFileSync(join(args.outDir, 'index-' + lang + '.ndjson'), lines.join('\n') + '\n', 'utf8')
 
-    /* 正文：一页一个文件，App 里按 slug 直接读取 */
+    /* 正文按 slug 分文件保存。 */
     const htmlDir = join(args.outDir, 'html', lang)
     mkdirSync(htmlDir, { recursive: true })
     const items = []

@@ -1,15 +1,10 @@
 plugins {
-    /* AGP 9 自带 Kotlin 支持，不再显式应用 org.jetbrains.kotlin.android；
-       KGP 2.5.0 由根项目放到 classpath，AGP 内建 Kotlin 会用它（Miuix 需要 Kotlin 2.5 元数据） */
+    /* AGP 9 内置 Kotlin 支持，根项目指定 KGP 2.5.0 以兼容 Miuix 的元数据。 */
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-/* ---------------------------------------------------------------
- * 品牌图标：直接用电脑版自己的 assets/ico/window-icon.png
- * （和电脑版顶栏 logo、窗口图标是同一张图）
- * 构建时复制到生成资源目录，避免在仓库里重复存一份二进制文件。
- * --------------------------------------------------------------- */
+/* 应用图标与桌面端共用 assets/ico/window-icon.png。 */
 val brandIconSource = rootProject.file("../assets/ico/window-icon.png")
 val brandResDir = layout.buildDirectory.dir("generated/brand-res")
 
@@ -20,10 +15,7 @@ val syncBrandIcon = tasks.register<Copy>("syncBrandIcon") {
     rename { "launcher_source.png" }
 }
 
-/* ---------------------------------------------------------------
- * 手机版直接跑电脑版的网页 UI：构建时把 index.html / assets / data
- * 复制进 APK 的 assets/web，Android 侧只做一层外壳。
- * --------------------------------------------------------------- */
+/* 将网页和离线文档复制到 APK 的 assets/web 目录。 */
 val webAssetsDir = layout.buildDirectory.dir("generated/web-assets")
 
 val syncWebAssets = tasks.register<Copy>("syncWebAssets") {
@@ -39,7 +31,7 @@ val syncWebAssets = tasks.register<Copy>("syncWebAssets") {
         into("web/data")
         include("*.js")
     }
-    /* 文档解析/构建核心：手机版应用内更新时在 WebView 里直接用它重建索引 */
+    /* WebView 更新文档时使用同一个解析器。 */
     from(rootProject.file("../build/core.js")) { into("web") }
     into(webAssetsDir)
 }
@@ -77,13 +69,12 @@ android {
     }
 
     sourceSets.getByName("main") {
-        /* AGP 9：srcDir 已废弃，改用 directories 集合 */
         res.directories.add(brandResDir.get().asFile.absolutePath)
         assets.directories.add(webAssetsDir.get().asFile.absolutePath)
     }
 }
 
-/* 资源合并前必须先拷好图标（preBuild 之外再兜一层，避免个别构建路径漏掉） */
+/* 合并资源前先生成图标。 */
 tasks.named("preBuild") { dependsOn(syncBrandIcon, syncWebAssets) }
 tasks.matching {
     it.name.startsWith("merge") && (it.name.endsWith("Resources") || it.name.endsWith("Assets"))
@@ -97,8 +88,7 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.drawerlayout)
     implementation(libs.androidx.webkit)
-    /* Compose + Miuix（MIUI / HyperOS 原生组件库）：用来做手机外壳的原生部分
-       （启动加载、崩溃对话框、主题与系统栏配色），网页正文仍由 WebView 承载 */
+    /* 加载页、主题和崩溃提示 */
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)

@@ -1,16 +1,11 @@
-/* ============================================================
- * RenPyDoc Finder — application logic
- * 布局：原版式左侧目录 + 主内容区；搜索：字符匹配 / 模糊容错
- * / 多词布尔 / API 词条命中；中英对照；深浅色主题；更新检测。
- * 零依赖，兼容 file:// 与各打包外壳。
- * ============================================================ */
+/* 文档查询 */
 (function () {
   'use strict'
 
   var META = (typeof window !== 'undefined' && window.RPD_META) || null
   var DEFAULT_META = META
 
-  /* ---------------- 状态 ---------------- */
+  /* 状态 */
   var state = {
     lang: 'zh',
     theme: 'auto',
@@ -43,7 +38,7 @@
     }
   }
 
-  /* ---------------- 工具 ---------------- */
+  /* 工具 */
   function $(sel) { return document.querySelector(sel) }
   function esc(s) {
     return String(s == null ? '' : s)
@@ -67,7 +62,7 @@
     clearTimeout(toast._t)
     toast._t = setTimeout(function () { sb.classList.remove('show') }, ms || 3600)
   }
-  /* 品牌图标：按 png / gif / jpg / ico 顺序探测，全失败则用内联 SVG 兜底 */
+  /* 找不到图标文件时用页面里的 SVG。 */
   function resolveBrandIcon() {
     var img = document.getElementById('brandIcon')
     var fb = document.getElementById('brandIconFallback')
@@ -100,7 +95,7 @@
     tryNext()
   }
 
-  // 裁切而非横向缩放，避免小进度时圆角被压扁。
+  // 横向缩放会把进度条两端的圆角压扁。
   function paintProgress(element, value) {
     var remaining = 100 - Math.min(100, Math.max(0, value))
     element.style.clipPath = 'inset(0 ' + remaining + '% 0 0 round 999px)'
@@ -155,7 +150,7 @@
 
   function regexEscape(s) { return s.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&') }
 
-  /* ---------------- DOM ---------------- */
+  /* DOM */
   var els = {
     topBar: $('#topBar'),
     searchInput: $('#searchInput'),
@@ -187,7 +182,7 @@
     statusUpdate: $('#statusUpdate')
   }
 
-  /* ---------------- 主题 ---------------- */
+  /* 主题 */
   function applyTheme(theme) {
     var dark = false
     if (theme === 'dark') dark = true
@@ -209,7 +204,7 @@
   function toggleTheme() {
     var root = document.documentElement
     var next = state.theme === 'dark' || (state.theme === 'auto' && root.dataset.theme === 'dark') ? 'light' : 'dark'
-    // 快速连切时只保留最后一次请求，旧的快照回调不能覆盖新主题。
+    // 连续切换主题时，只执行最后一次回调。
     if (themeTransition) themeTransition.skipTransition()
     themeTransition = null
     state.theme = next
@@ -217,7 +212,7 @@
       if (state.theme !== next) return
       root.classList.add('theme-snap')
       applyTheme(next)
-      // 在恢复组件过渡前先提交最终样式，避免各组件自行补间。
+      // 先让新配色生效，再恢复控件的过渡动画。
       void getComputedStyle(document.body).backgroundColor
       root.classList.remove('theme-snap')
     }
@@ -251,7 +246,7 @@
     })
   }
 
-  /* ---------------- 数据加载 ---------------- */
+  /* 数据加载 */
   function loadLangData(lang, onProgress) {
     var data = state.data[lang]
     if (data) return Promise.resolve(data)
@@ -287,7 +282,7 @@
         var arr = window[globalName] || []
         var pages = []
         for (var i = 0; i < arr.length; i++) pages = pages.concat(arr[i])
-        /* 索引层数据：正文 HTML 为空（首页正文内联在 homeHtml） */
+        /* 只有首页的正文随索引一起加载。 */
         for (var k = 0; k < pages.length; k++) {
           var pg = pages[k]
           pg.html = pg.homeHtml || pg.html || null
@@ -305,7 +300,7 @@
     return promise
   }
 
-  /* 分块文件定位：默认相对应用目录；使用自定义数据目录时用该目录 + 文件名 */
+  /* 内置索引带 data/ 前缀，更新后的路径已包含该目录。 */
   function resolveDataUrl(name) {
     if (!state.dataBase) return name
     return state.dataBase + String(name).replace(/^data\//, '')
@@ -321,7 +316,7 @@
     })
   }
 
-  /* 切换到新的数据目录（同步更新后使用） */
+  /* 切换文档目录 */
   function reloadWithBase(base) {
     return loadScript(base + 'meta.js').then(function () {
       META = window.RPD_META
@@ -341,7 +336,6 @@
       window.RPD_EN_PAGES = []
       store.set('dataBase', base)
       return loadSyncIndexes().catch(function (err) {
-        /* 新数据不可用时回退到内置数据 */
         state.dataBase = ''
         store.set('dataBase', '')
         META = DEFAULT_META
@@ -368,7 +362,6 @@
     })
   }
 
-  /* 让外壳（Electron / pywebview）下载最新文档并重建索引 */
   function allNavSlugs(lang) {
     var out = []
     var nav = (META && META.nav && META.nav[lang]) || {}
@@ -385,7 +378,7 @@
     return out
   }
 
-  // 目录不包含全部页面。同步前取完整清单，热切换后也要恢复两种语言的映射。
+  // 侧栏没有列出所有页面，更新清单以两种语言的索引为准。
   function loadSyncIndexes() {
     return ensureLang('zh').then(function () { return ensureLang('en') })
   }
@@ -409,7 +402,7 @@
     })
   }
 
-  /* 正文层：首次打开文档页时才加载 */
+  /* 首次打开文档时加载正文 */
   function ensurePages(lang) {
     if (state.pagesLoaded[lang]) return Promise.resolve(state.data[lang])
     if (state.pagesLoading[lang]) return state.pagesLoading[lang]
@@ -449,9 +442,8 @@
     return promise
   }
 
-  /* meta 与分块文件不同步时的自愈：带 cache buster 重新取一次 meta.js（只做一次） */
+  /* 索引与正文版本不一致时，跳过缓存重读 meta.js。 */
   function refreshDataMeta() {
-    /* 默认数据放在 data/ 下；同步更新后的数据目录则直接以 dataBase 为根 */
     var url = state.dataBase ? (state.dataBase + 'meta.js?r=' + Date.now()) : ('data/meta.js?r=' + Date.now())
     return loadScript(url).then(function () {
       var fresh = window.RPD_META
@@ -460,10 +452,7 @@
     }).catch(function () { return false })
   }
 
-  /* 取一页的正文 HTML。
-     关键：正文层的加载对同一页只能尝试一次。如果数据已经加载过、这一页依然没有 HTML
-     （说明 meta 与分块文件不是同一批生成物，例如缓存里是旧的 meta.js），必须立刻返回失败，
-     绝不能再让 openPage / renderPage 递归重试 —— 那会变成死循环，整个界面会卡死。 */
+  /* 分块加载完仍找不到正文时返回 false，否则打开页面会一直重试。 */
   function ensurePageHtml(page, lang) {
     if (page.html) return Promise.resolve(true)
     if (state.pagesLoaded[lang]) return Promise.resolve(false)
@@ -487,7 +476,7 @@
     toast('这一页的正文不在当前索引数据里（索引只更新了一半）。请重新构建索引后再刷新。', 6500)
   }
 
-  /* 搜索索引：启动后空闲时构建，避免阻塞首屏；用户提前搜索则即时构建 */
+  /* 空闲时建立搜索索引，提前搜索时直接建立。 */
   function ensureIndex(lang) {
     if (state.idx[lang]) return state.idx[lang]
     return buildIndex(lang)
@@ -509,7 +498,7 @@
       })
   }
 
-  /* ---------------- 索引构建 ---------------- */
+  /* 索引构建 */
   function buildIndex(lang) {
     var pages = state.data[lang]
     var idx = {
@@ -572,7 +561,7 @@
     return idx
   }
 
-  /* ---------------- 查询解析 ---------------- */
+  /* 查询解析 */
   function makeToken(raw) {
     var norm = raw.toLowerCase()
     var cjk = CJK_RE.test(norm)
@@ -600,7 +589,7 @@
     return tokens
   }
 
-  /* ---------------- 匹配打分 ---------------- */
+  /* 匹配打分 */
   function countChar(s, c) {
     var n = 0
     for (var i = 0; i < s.length; i++) if (s.charAt(i) === c) n++
@@ -682,7 +671,7 @@
       }
     }
     if (bestSub) return { score: 44, ranges: wordRanges(entry.text, bestSub) }
-    /* 模糊相似度：按需对候选词计算 trigram Dice（长度差 > 3 直接跳过） */
+    /* 只计算候选词的三元组相似度。 */
     var tgrams = trigramsOf(name)
     var bestDice = 0, bestWord = null
     if (tgrams.length) {
@@ -808,7 +797,7 @@
     return out
   }
 
-  /* ---------------- 搜索入口 ---------------- */
+  /* 搜索入口 */
   function search(q, lang) {
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()
     var idx = state.idx[lang]
@@ -888,7 +877,7 @@
     return { termResults: termResults, pageResults: pageResults, ms: Math.max(1, Math.round(t1 - t0)) }
   }
 
-  /* ---------------- 代码高亮（Ren'Py / Python）与复制 ---------------- */
+  /* 代码高亮（Ren'Py / Python）与复制 */
   var PY_KW = 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')
   var RENPY_KW = ('define default init python early hide screen label menu return call jump if elif else while for in with at transform image style translate say window nvl centered extend voice scene show play queue stop pause pass and or not is from import as def class break continue try except finally raise global nonlocal lambda yield assert del on action contains use transclude block time true false textbutton imagebutton text key timer bar vbar hbox vbox grid fixed frame window viewport side drag draggable droppable drag_group imagemap hotspot hotbar ground insensitive mousearea null input button add has modal tag zorder variant predict roll_forward sensitive event music sound audio replaced replace behind onlayer layer end while').split(' ')
   var PY_BUILTIN = 'abs all any bin bool bytes callable chr classmethod compile complex delattr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash help hex id input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print property range repr reversed round set setattr slice sorted staticmethod str sum super tuple type vars zip self cls None True False'.split(' ')
@@ -908,7 +897,7 @@
     HL.lblPrev = setOf(LBL_PREV)
   }
   function codeRegex() {
-    // 按完整字符串匹配，避免颜色值里的 # 和三引号中的脚本被误判。
+    // 先匹配完整字符串，颜色值里的 # 不是注释。
     return /#[^\n]*|(?:[rRuUbBfF]|[fFbB][rR]|[rR][fFbB])?(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|@[a-zA-Z_]\w*(?:\.\w+)*|\b0(?:[xX][\da-fA-F_]+|[bB][01_]+|[oO][0-7_]+)|(?:\b\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]+)?[jJ]?|[A-Za-z_\u3400-\u9fff][\w\u3400-\u9fff]*|\*\*|\/\/|==|!=|<=|>=|->|:=|<<|>>|[-+*/%<>=!&|^~:@$]|[(){}\[\].,;]/g
   }
 
@@ -919,7 +908,7 @@
   function stringSpan(text, python) {
     var formatted = /^[fr]*f[fr]*['"]/i.test(text)
     if (python && !formatted) return codeSpan('str', text)
-    // 仅对未转义的插值和文本标签着色，保留 [[、{{ 以及原始引号。
+    // [[ 和 {{ 是转义字符，不参与高亮。
     var re = formatted ? /\{\{|\}\}|\{[^{}\n]+\}/g : /\[\[|\{\{|\[[^\[\]\n]+\]|\{\/?[\w-]*(?:=[^{}\n]*)?\}/g
     var out = '', pos = 0, m
     while ((m = re.exec(text))) {
@@ -1002,9 +991,7 @@
   }
 
   function addCopyButton(pre, lang) {
-    /* 复制按钮不能放进 pre 里：pre 是 overflow-x:auto 的滚动容器，
-       绝对定位的子元素会跟着代码一起横向滚走。所以外面套一层 .code-wrap，
-       按钮挂到包裹层上，相对包裹层定位，代码滚动时按钮原地不动。 */
+    /* 复制按钮放在 pre 外面，横向滚动代码时按钮不动。 */
     var wrap = pre.parentNode
     if (!wrap || !wrap.classList || !wrap.classList.contains('code-wrap')) {
       wrap = document.createElement('div')
@@ -1030,7 +1017,7 @@
     wrap.appendChild(btn)
   }
 
-  /* 语言自动判断：renpy 块里若为纯 Python 代码则用 python 高亮 */
+  /* 部分 Python 示例没有单独标注语言。 */
   function guessCodeLang(code, declared) {
     declared = (declared || '').toLowerCase()
     if (/^(py|py3|python|python3|pycon)$/.test(declared)) return 'python'
@@ -1041,7 +1028,7 @@
     return 'renpy'
   }
 
-  /* 文档图片：多路径探测（打包目录 / docs_cache / 原始文档目录），失败显示占位 */
+  /* 文档插图 */
   var remoteImgBudget = 40
   function resolveDocImages(container) {
     var imgs = container.querySelectorAll('img[data-docimg]')
@@ -1062,19 +1049,18 @@
         cands.push('assets/docimg/en/' + rest)
         cands.push('https://www.renpy.org/doc/html/_images/' + base)
       } else {
-        /* 本地：打包目录 → 已同步缓存 → 原始文档目录 */
         cands.push('assets/docimg/zh/' + rest)
         cands.push('docs_cache/zh/source/' + rest)
         cands.push('../renpy_cn/source/' + rest)
         cands.push('assets/docimg/zh/' + noOshs)
         cands.push('docs_cache/zh/source/' + noOshs)
         cands.push('../renpy_cn/source/' + noOshs)
-        /* 跨语言同名兜底（例如 gui/borders1.png 只存在于英文 _images） */
+        /* 部分中文插图只在英文文档的 _images 里有。 */
         cands.push('assets/docimg/zh/' + base)
         cands.push('docs_cache/en/' + base)
         cands.push('assets/docimg/en/' + base)
         cands.push('../renpy_en/_images/' + base)
-        /* 在线兜底：Ren'Py 官方文档图 / SDK GUI 模板图 / Gitee 原始文档 */
+        /* 本地没有图片时再查在线资源。 */
         cands.push('https://www.renpy.org/doc/html/_images/' + base)
         cands.push('https://cdn.jsdelivr.net/gh/renpy/renpy@master/gui/game/' + noOshs)
         cands.push('https://raw.githubusercontent.com/renpy/renpy/master/gui/game/' + noOshs)
@@ -1116,7 +1102,7 @@
     })
   }
 
-  /* 文档容器增强：pre 高亮 + 复制按钮；内联 code 点击复制 */
+  /* 文档插图和代码块 */
   function applyDocEnhance(container) {
     resolveDocImages(container)
     var pres = container.querySelectorAll('pre')
@@ -1137,7 +1123,7 @@
     })
   }
 
-  /* ---------------- 高亮与摘要 ---------------- */
+  /* 高亮与摘要 */
   function collectRanges(text, tokens) {
     var ranges = []
     for (var t = 0; t < tokens.length; t++) {
@@ -1246,7 +1232,7 @@
     return (start > 0 ? '…' : '') + highlight(win, tokens) + (end < text.length ? '…' : '')
   }
 
-  /* ---------------- 结果渲染 ---------------- */
+  /* 结果渲染 */
   var KIND_LABEL = {
     function: '函数', class: '类', method: '方法', attribute: '属性', property: '属性',
     var: '变量', data: '数据', define: '定义', default: '默认值',
@@ -1296,7 +1282,7 @@
         b.setAttribute('aria-pressed', 'true')
         state.filter = b.getAttribute('data-filter')
         if (state.query) renderResults(state.results, true)
-        // 仅在同一行平移；换行或缩放时不跨越其他按钮。
+        // 筛选项换行时不移动指示框。
         if (slider._motion) slider._motion.cancel()
         if (old.offsetTop !== b.offsetTop || !b.offsetWidth || motionPreference.matches || !slider.animate) return
         slider.style.left = b.offsetLeft + 'px'
@@ -1368,7 +1354,7 @@
     }
 
     els.resultsList.innerHTML = html
-    // 连续输入不反复淡入；切换筛选时只让首屏轻微落位。
+    // 连续输入时不重复播放结果动画。
     if (entering) {
       var cards = els.resultsList.children
       for (var j = 0; j < Math.min(cards.length, 5); j++) {
@@ -1434,7 +1420,6 @@
       return
     }
     if (!state.idx[state.lang]) {
-      /* 索引层数据未加载时先取数据；数据已在本地则直接建索引后继续 */
       if (!state.data[state.lang]) {
         ensureLang(state.lang).then(function () {
           if (els.searchInput.value.trim()) runSearch()
@@ -1453,11 +1438,11 @@
     renderResults(res, entering)
   }
 
-  /* ---------------- 页面打开与导航 ---------------- */
+  /* 页面打开与导航 */
   function pageOf(lang, slug) {
     var idx = state.idx[lang]
     if (idx) return idx.bySlug[slug] ? idx.bySlug[slug] : null
-    /* 搜索索引尚未构建时回退到数据层，避免首屏找不到页面 */
+    /* 搜索索引还没建好时直接查页面。 */
     var map = state.pageMap[lang]
     return map && map[slug] ? map[slug] : null
   }
@@ -1465,7 +1450,6 @@
   function openPage(slug, lang, anchor, push) {
     var page = pageOf(lang, slug)
     if (!page) {
-      /* 回退到另一语言 */
       var other = lang === 'zh' ? 'en' : 'zh'
       var page2 = pageOf(other, slug)
       if (page2) {
@@ -1478,7 +1462,6 @@
       toast('未找到页面：' + esc(slug), 3200)
       return
     }
-    /* 正文层按需加载：首次打开文档页时才取 HTML */
     if (!page.html) {
       setProgress(true, 30)
       ensurePageHtml(page, lang).then(function (ok) {
@@ -1501,13 +1484,13 @@
     closeSidebarMobile()
   }
 
-  // 以吸顶栏下沿为阅读线，记录词条与章节位置。中英文分页长度往往不同。
+  // 切换语言时以章节栏下沿为准，记录当前阅读位置。
   function readingMarks() {
     var sc = els.scroller
     var origin = sc.getBoundingClientRect().top + stickyOffset() - sc.scrollTop
     var marks = new Map()
     els.pageBody.querySelectorAll('dt[id], h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]').forEach(function (el) {
-      // Sphinx 给英文变量、属性附加类型前缀，中文 RST 通常直接使用名字。
+      // 英文变量和属性的锚点比中文多一个类型前缀。
       var id = el.tagName === 'DT' ? el.id.replace(/^(?:var|style-property|transform-property)-/, '') : el.id
       var key = (el.tagName === 'DT' ? 'term:' : 'section:') + id
       if (id && !marks.has(key)) marks.set(key, el.getBoundingClientRect().top - origin)
@@ -1525,7 +1508,7 @@
     if (saved.top >= saved.end - 1) { sc.scrollTop = end; return }
     var marks = readingMarks()
     var left = 0, right = saved.end, start = 0, finish = end
-    // 仅用两版共有的锚点插值；找不到匹配时自然退回整页进度。
+    // 按相邻的同名词条换算位置，没有同名词条时按整页进度换算。
     saved.marks.forEach(function (pos, id) {
       if (!marks.has(id)) return
       var dest = marks.get(id)
@@ -1544,7 +1527,6 @@
 
   function renderPage(page, lang, anchor, reading) {
     if (!page.html) {
-      /* 正文层按需加载（语言切换、返回上一页等入口统一走这里） */
       setProgress(true, 30)
       ensurePageHtml(page, lang).then(function (ok) {
         setProgress(false)
@@ -1569,7 +1551,7 @@
     els.pageToc.innerHTML = tocHtml
     els.pageToc.querySelectorAll('.toc-chip').forEach(function (c) {
       c.addEventListener('click', function () {
-        /* 立即高亮被点击的芯片，滚动结束后再按位置校正 */
+        /* 先选中点击的章节，滚动结束后再校正。 */
         selectToc(c)
         scrollToAnchor(c.getAttribute('data-anchor'))
       })
@@ -1602,7 +1584,7 @@
     }
   }
 
-  /* 原版式上一页/下一页 */
+  /* 上一页和下一页 */
   function navFlatList(lang) {
     var out = []
     var nav = META && META.nav ? META.nav[lang] : null
@@ -1649,7 +1631,7 @@
     renderHome()
   }
 
-  /* ---------------- 首页（作者卡 + 文档索引 + README 预览） ---------------- */
+  /* 首页 */
 
   var HOME = {
     author: 'QC',
@@ -1661,7 +1643,7 @@
     enDocs: 'https://www.renpy.org/doc/html/'
   }
 
-  /* ---- 迷你 Markdown 渲染（只给首页的 README 预览用） ---- */
+  /* 首页 README 的 Markdown 解析 */
   function splitMdRow(line) {
     return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (s) { return s.trim() })
   }
@@ -1713,7 +1695,7 @@
         continue
       }
       if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { closeList(); out.push('<hr>'); i++; continue }
-      /* 4 空格缩进的代码块（README 里就是这种写法） */
+      /* 缩进四个空格的代码块 */
       if (/^ {4}\S/.test(line)) {
         closeList()
         var icode = []
@@ -1833,9 +1815,9 @@
     html += '</div>'
     els.viewHome.innerHTML = html
     applyDocEnhance(els.viewHome)
-    /* README 数据是懒加载的：还没加载过就取一次，取到后只刷新预览块 */
+    /* README 加载后只刷新预览，不重绘首页。 */
     if (!window.RPD_README) {
-      /* 带上数据版本号，避免重建索引后浏览器仍用旧的 readme.js */
+      /* 索引更新后不再使用旧的 README 缓存。 */
       var readmeUrl = resolveDataUrl('data/readme.js') + '?v=' + encodeURIComponent((META && META.generated) || '1')
       loadScript(readmeUrl).then(function () {
         var box = els.viewHome.querySelector('#homeReadme')
@@ -1866,7 +1848,7 @@
     return String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')
   }
 
-  /* 吸顶栏总高度（顶栏 + 文章页标题栏 + 章节栏），用于锚点跳转偏移 */
+  /* 定位时给页标题和章节栏留出高度。 */
   function stickyOffset() {
     var h = 0
     var head = document.querySelector('.page-head')
@@ -1884,7 +1866,7 @@
     tocJumpActive = false
   }
 
-  /* 可控平滑滚动：滚完再回调（便于滚动结束后再播放高亮） */
+  /* 滚动结束后执行回调。 */
   function smoothScrollTo(top, done) {
     cancelAnchorScroll()
     var finish = function () { tocJumpActive = false; done() }
@@ -1915,7 +1897,7 @@
     anchorFrame = requestAnimationFrame(step)
   }
 
-  /* 播放定位高亮：标题只覆盖文字本身（内联包裹），其它元素整块淡染 */
+  /* 标题只高亮文字，其他内容高亮整个元素。 */
   function flashElement(target) {
     if (!target) return
     var isHeading = /^H[1-6]$/.test(target.tagName || '')
@@ -1925,7 +1907,7 @@
       target.classList.add('flash-anchor')
       return
     }
-    /* 已有包裹则重复播放，避免再次嵌套 */
+    /* 重复定位时沿用原来的 span。 */
     var existing = target.querySelector(':scope > .flash-inline')
     if (existing) {
       existing.classList.remove('flash-anchor')
@@ -1947,11 +1929,9 @@
     }, 2650)
   }
 
-  /* 根据当前滚动位置高亮对应章节芯片
-     判定线 = 文档区顶部 + 标题栏 + 章节栏 + 余量：
-     跳转后目标标题正好停在“标题栏+章节栏”下方，若不含章节栏高度就会误判成上一个章节 */
+  /* 当前章节以章节栏下方的第一个可见位置为准。 */
   var tocTargets = [], activeToc = null
-  // 滚轮与章节自动居中共用一个动画，保留小数位避免低速滑动卡在整像素。
+  // 保留不足一像素的位移，慢速滚动时再累加。
   var tocSlide = null
   function stopTocSlide() {
     if (tocSlide) cancelAnimationFrame(tocSlide.frame)
@@ -2020,14 +2000,13 @@
     var body = state.mode === 'home' ? els.viewHome : els.pageBody
     var el2 = body.querySelector('[id="' + cssEscapeAttr(anchor) + '"]')
     if (el2) {
-      /* 用吸顶栏高度做偏移，避免目标第一行被吸顶栏挡住 */
       var scroller = els.scroller
       var base = scroller ? scroller.getBoundingClientRect().top : 0
       var current = scroller ? scroller.scrollTop : (window.scrollY || window.pageYOffset || 0)
       var top = current + (el2.getBoundingClientRect().top - base) - stickyOffset()
       top = Math.max(0, Math.round(top))
       var target = el2.closest('dt, h1, h2, h3, h4, h5, h6') || el2
-      /* 先滚动，滚动结束再播放高亮，保证用户真正看得到 */
+      /* 滚动结束后再高亮。 */
       smoothScrollTo(top, function () {
         flashElement(target)
         updateActiveToc(true)
@@ -2093,7 +2072,7 @@
     openExternal(url)
   }
 
-  /* ---------------- 侧边目录（原版式） ---------------- */
+  /* 侧栏目录 */
   var collapsedGroups = {}
 
   function pageTitleFor(lang, slug) {
@@ -2211,7 +2190,7 @@
     scrimTimer = setTimeout(function () { els.scrim.hidden = true; scrimTimer = null }, 220)
   }
 
-  /* ---------------- 语言切换 ---------------- */
+  /* 语言切换 */
   function switchPageLanguage(lang) {
     var current = state.current
     var slug = current.slug
@@ -2220,7 +2199,7 @@
     function stillHere() {
       return state.mode === 'page' && state.current === current && state.lang === lang
     }
-    // 首次切换可能需要异步加载另一语言，保留原正文直到新页面可用。
+    // 另一种语言的正文加载完再替换当前页面。
     ensureLang(lang).then(function () {
       if (!stillHere()) return
       var page = pageOf(lang, slug)
@@ -2261,7 +2240,7 @@
     })
   }
 
-  /* ---------------- 状态栏 ---------------- */
+  /* 状态栏 */
   function renderStatus() {
     if (!META) return
     var d = META.generated ? new Date(META.generated) : null
@@ -2270,7 +2249,7 @@
       (d ? '\n索引生成于 ' + d.toLocaleString() : '')
   }
 
-  /* ---------------- 更新检测 ---------------- */
+  /* 更新检测 */
   function checkUpdates(manual) {
     if (!META || els.btnUpdate.classList.contains('spinning')) return
     var status = els.statusUpdate
@@ -2308,8 +2287,8 @@
       })
   }
 
-  /* ---------------- 更新进度条 ---------------- */
-  // 一次同步只有一个动画时钟；新进度从当前画面继续，不排队、不预估下载量。
+  /* 更新进度条 */
+  // 进度只跟随实际下载量，收到新进度时从当前位置继续。
   function createSyncMeter(dialog) {
     var box = dialog.querySelector('#dlgProgress')
     var fill = box.querySelector('#dlgFill')
@@ -2337,7 +2316,7 @@
     }
     function step(now) {
       frame = 0
-      // 按实际帧间隔追赶目标，刷新率和上报频率不影响动画速度。
+      // 按帧间隔计算，避免高刷新率下动画过快。
       var dt = Math.max(0, now - last)
       last = now
       var next = target - (target - current) * Math.exp(-dt / (target === 100 ? 36 : 78))
@@ -2383,10 +2362,7 @@
   }
 
 
-  /* 订阅外壳上报的进度：
-     - Electron：preload 暴露 onProgress
-     - 手机版：mobile-update.js 直接回调 window.__rpdProgress
-     - pywebview：轮询 api.sync_progress() */
+  /* Electron 和 Android 通过回调更新进度，pywebview 定时查询 sync_progress。 */
   function onSyncProgress(cb) {
     if (window.renpyDocUpdate && typeof window.renpyDocUpdate.onProgress === 'function') {
       var off = window.renpyDocUpdate.onProgress(cb)
@@ -2413,7 +2389,7 @@
     }
   }
 
-  /* ---------------- 更新询问对话框（主题同步） ---------------- */
+  /* 更新对话框 */
   var updateDlg = null
   function hideUpdateDialog() {
     if (!updateDlg) return
@@ -2570,7 +2546,7 @@
     })
   }
 
-  /* ---------------- 右键快捷菜单 ---------------- */
+  /* 右键快捷菜单 */
   var ctxMenu = null
   function hideCtxMenu() {
     if (ctxMenu) { ctxMenu.remove(); ctxMenu = null }
@@ -2638,7 +2614,7 @@
     }
   }
 
-  /* ---------------- 事件绑定 ---------------- */
+  /* 事件绑定 */
   function bindImageViewer() {
     var viewer = $('#imageViewer')
     var stage = viewer.querySelector('.image-stage')
@@ -2657,7 +2633,7 @@
         if (closing) viewer.close()
         return
       }
-      // 用原图在视口中的可见中心作为缩放原点，长图也不会从屏幕外飞入。
+      // 长图可能只露出一部分，缩放中心取可见区域的中心。
       var from = source.getBoundingClientRect(), box = viewer.getBoundingClientRect()
       var x = (Math.max(0, from.left) + Math.min(innerWidth, from.right)) / 2
       var y = (Math.max(0, from.top) + Math.min(innerHeight, from.bottom)) / 2
@@ -2683,7 +2659,7 @@
       if (zoomMotion) zoomMotion.cancel()
       zoomMotion = null
       var enlarged = viewer.classList.contains('zoomed')
-      // 使用不受滚动条影响的外框尺寸，缩回时恢复到相同大小。
+      // 用外框尺寸计算，避免滚动条影响还原比例。
       var padding = parseFloat(getComputedStyle(stage).paddingLeft) * 2
       var width = stage.offsetWidth - padding, height = stage.offsetHeight - padding
       var scale = Math.min(width / picture.naturalWidth, height / picture.naturalHeight)
@@ -2697,7 +2673,7 @@
     function toggleZoom(point) {
       lastTap = null
       if (!picture.naturalWidth || viewer.classList.contains('closing')) return
-      // 从当前可见位置过渡到最终布局，快速反向时不跳帧。
+      // 连续缩放时从当前显示的大小开始。
       var before = picture.getBoundingClientRect()
       var enlarged = viewer.classList.toggle('zoomed')
       zoom.textContent = enlarged ? '适应窗口' : '放大'
@@ -2707,7 +2683,7 @@
       var panelScale = viewer.getBoundingClientRect().width / viewer.offsetWidth
       var after = picture.getBoundingClientRect()
       if (enlarged && point) {
-        // 保持双击处的图像内容位于指针下方，边缘由原生滚动范围限位。
+        // 放大后让双击的位置留在指针下。
         var fx = (point.x - before.left) / before.width
         var fy = (point.y - before.top) / before.height
         stage.scrollLeft += (after.left + fx * after.width - point.x) / panelScale
@@ -2742,7 +2718,7 @@
     window.addEventListener('resize', fit)
     zoom.addEventListener('click', function () { toggleZoom() })
 
-    // 触屏交给浏览器原生滚动（包含惯性），鼠标和笔用指针捕获拖动。
+    // 触屏使用原生滚动，鼠标和笔需要捕获指针。
     function resetGesture() {
       gesture = lastTap = null
       picture.classList.remove('dragging')
@@ -2812,7 +2788,7 @@
     var previewImage = bindImageViewer()
     var debouncedSearch = debounce(runSearch, 60)
     els.searchInput.addEventListener('input', debouncedSearch)
-    /* 已有搜索词时，再次点击/聚焦搜索框直接回到搜索结果视图 */
+    /* 保留搜索词时，点击搜索框返回结果页。 */
     els.searchInput.addEventListener('focus', function () {
       if (state.query.trim() && state.mode !== 'results') {
         state.baseMode = 'results'
@@ -2884,14 +2860,14 @@
     els.pageBack.addEventListener('click', pageBack)
     els.topSource.addEventListener('click', pageOpenSource)
 
-    /* 文档内链接与内联关键词复制（首页与文章页） */
+    /* 文档链接和行内代码 */
     function docClick(e) {
       if (e.target.matches('img.doc-img-ok')) {
         e.preventDefault()
         previewImage(e.target)
         return
       }
-      // 索引条目通常是 <a><code>…</code></a>，必须先拦截原生页面跳转。
+      // 索引链接里也有 code，先处理链接再判断是否复制。
       var a = e.target.closest('a[href]')
       if (a) {
         e.preventDefault()
@@ -2902,7 +2878,7 @@
       if (codeEl) copyText(codeEl.textContent, '已复制：' + codeEl.textContent)
     }
     els.viewHome.addEventListener('click', docClick)
-    /* 首页作者卡上的按钮动作 */
+    /* 首页操作 */
     els.viewHome.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('[data-home-act]') : null
       if (!btn) return
@@ -2920,7 +2896,7 @@
     })
     els.pageBody.addEventListener('click', docClick)
 
-    // 指针停在词条栏时，滚轮只横向浏览目录，到达两端也不带动正文。
+    // 滚轮只控制章节栏，滚到两端也不带动正文。
     els.pageToc.addEventListener('pointerdown', stopTocSlide, { passive: true })
     els.pageToc.addEventListener('wheel', function (e) {
       if (e.ctrlKey || e.metaKey) return
@@ -2930,7 +2906,7 @@
       e.preventDefault()
       e.stopPropagation()
       var unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? bar.clientWidth : 1
-      // 同向连续滚动累加距离，反向时丢弃尚未滑完的距离。
+      // 反向滚动时取消上次没走完的距离。
       var accumulate = tocSlide && tocSlide.byWheel && (tocSlide.target - tocSlide.x) * delta > 0
       slideToc((accumulate ? tocSlide.target : bar.scrollLeft) + delta * unit, true)
     }, { passive: false })
@@ -3014,7 +2990,7 @@
     })
   }
 
-  /* ---------------- 初始化 ---------------- */
+  /* 初始化 */
   function init() {
     var savedLang = store.get('lang', 'zh')
     if (savedLang !== 'zh' && savedLang !== 'en') savedLang = 'zh'
@@ -3035,15 +3011,14 @@
 
     function boot() {
       return ensureLang(state.lang).then(function () {
-        /* 首屏优先：先出界面，索引构建推迟到空闲 */
         renderSidebar()
         renderHome()
         buildIndexWhenIdle(state.lang)
-        /* 启动自动更新检测（距上次检查超过 30 分钟才自动发起） */
+        /* 启动时距上次检查超过半小时才自动检查。 */
         var last = parseInt(store.get('lastCheck', '0'), 10)
         var shouldAuto = !last || (Date.now() - last) > 30 * 60 * 1000
         if (shouldAuto) setTimeout(function () { checkUpdates(false) }, 1500)
-        /* 另一语言：等界面空闲后再预取，避免启动阶段抢 CPU */
+        /* 空闲时加载另一种语言。 */
         var prefetch = function () {
           ensureLang(state.lang === 'zh' ? 'en' : 'zh').then(function () {
             renderSidebar()
@@ -3055,7 +3030,7 @@
       })
     }
 
-    /* 若之前同步过更新，则优先使用用户目录中的新数据；失败自动回退内置数据 */
+    /* 优先读取上次更新的文档，加载失败时使用内置文档。 */
     var savedBase = store.get('dataBase', '')
     var start = Promise.resolve(null)
     if (savedBase) {
@@ -3093,7 +3068,7 @@
     })
   }
 
-  /* 无头测试钩子（不影响正常运行） */
+  /* 测试接口 */
   if (typeof window !== 'undefined' && window.__RPD_TEST__) {
     window.__RPD_DEBUG = {
       state: state,

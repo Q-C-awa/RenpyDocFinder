@@ -1,16 +1,7 @@
-/* ============================================================
- * RenPyDoc Finder — Miuix（MIUI / HyperOS）风格样式表
- * 设计语言取自 miuix（ui/miuix-main）：
- *   · 配色：Colors.kt 的 lightColorScheme / darkColorScheme
- *   · 圆角：Card / Button / TextField 统一 16dp，对话框 24dp，胶囊 999dp
- *   · 字号：TextStyles.kt（Title1 32 / Title2 24 / Title3 20 / Headline 17 / Body 16-14 / Footnote 13-11）
- *   · 动效：folmeSpring（0.8~0.9 阻尼 / 0.3~0.38s 响应）、DecelerateEasing、DialogMotion
- *           （300ms 进 / 200ms 出、scrim 300ms 进 350ms 出）
- * 布局与原版一致：左侧目录 + 主内容区，顶部智能搜索；零外部依赖，浅色 / 深色双主题。
- * ============================================================ */
+/* 文档界面 */
 
 :root {
-  /* —— Miuix 浅色配色 —— */
+  /* 浅色主题 */
   --md-primary: #1762d1;
   --mi-accent-text: #0b51b5;
   --md-on-primary: #ffffff;
@@ -63,21 +54,21 @@
   --tok-const: #ac2661;
   --tok-interp: #8e3c00;
   --tok-tag: #9e2854;
-  /* —— 圆角 —— */
+  /* 圆角 */
   --radius-s: 10px;
   --radius-m: 14px;
   --radius-l: 16px;
   --radius-xl: 24px;
-  /* —— 阴影 —— */
+  /* 阴影 */
   --elev-1: 0 1px 2px rgba(0, 0, 0, .04), 0 1px 3px rgba(0, 0, 0, .05);
   --elev-2: 0 2px 8px rgba(0, 0, 0, .07), 0 1px 2px rgba(0, 0, 0, .05);
   --elev-3: 0 12px 32px rgba(0, 0, 0, .16), 0 2px 8px rgba(0, 0, 0, .08);
-  /* —— 动效 —— */
+  /* 动效 */
   --trans-fast: 130ms cubic-bezier(.2, .9, .25, 1);
   --trans: 220ms cubic-bezier(.2, .9, .25, 1);
   --spring: 320ms cubic-bezier(.22, 1, .36, 1);
   --spring-pop: 380ms cubic-bezier(.3, 1.22, .46, 1);
-  /* —— 字体 —— */
+  /* 字体 */
   --font: "MiSans", "MiSans VF", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC",
     "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "MiSans", "MiSans VF", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI",
@@ -88,7 +79,7 @@
   --doc-leading: 1.85;
   --doc-para-gap: 13px;
   --anchor-offset: 152px;
-  /* —— 语义色 / 状态层（MIUI 的悬停、按压层与焦点环） —— */
+  /* 状态颜色 */
   color-scheme: light;
   --mi-info: var(--mi-accent-text);
   --mi-warn: #914b00;
@@ -101,14 +92,14 @@
   --mi-ring: 0 0 0 3px color-mix(in srgb, var(--md-primary) 24%, transparent);
   --mi-focus-ring: color-mix(in srgb, var(--md-primary) 72%, transparent);
   --mi-seg-thumb: #ffffff;
-  /* 保留小窗的阅读下限，宽屏目录比正文放大得更明显。 */
+  /* 宽屏下目录字号单独调整。 */
   font-size: clamp(16px, 12px + .3125vw, 19px);
   --nav-size: clamp(14px, 10px + .3125vw, 18px);
   --sidebar-w: clamp(272px, 172px + 8.75vw, 384px);
 }
 
 [data-theme="dark"] {
-  /* —— Miuix 深色配色 —— */
+  /* 深色主题 */
   --md-primary: #2464cd;
   --mi-accent-text: #9ac6ff;
   --md-on-primary: #ffffff;
@@ -164,7 +155,7 @@
   --elev-1: 0 1px 2px rgba(0, 0, 0, .4);
   --elev-2: 0 2px 10px rgba(0, 0, 0, .5);
   --elev-3: 0 16px 40px rgba(0, 0, 0, .62), 0 2px 10px rgba(0, 0, 0, .5);
-  /* —— 语义色 / 状态层（深色） —— */
+  /* 状态颜色 */
   color-scheme: dark;
   --mi-info: #7db4ff;
   --mi-warn: #e3b37f;
@@ -206,7 +197,7 @@ html[data-theme="light"] body {
 
 ::selection { background: color-mix(in srgb, var(--md-primary) 26%, transparent); color: var(--md-on-surface); }
 
-/* 主题快照：旧画面保持不动，新主题由按钮中心向外揭开。 */
+/* 从主题按钮的位置展开新配色。 */
 html.theme-snap, .theme-snap *, .theme-snap *::before, .theme-snap *::after {
   transition: none !important;
 }
@@ -222,7 +213,7 @@ html.theme-reveal::view-transition-new(root) {
   animation: theme-circle 520ms linear both;
 }
 @keyframes theme-circle {
-  /* 先覆盖图标和按钮，再按窗口大小展开，避免宽屏首帧掠过右上角。 */
+  /* 先覆盖按钮，再按窗口大小扩散。 */
   from { clip-path: circle(0px at var(--theme-origin)); }
   16% {
     clip-path: circle(var(--theme-button-radius) at var(--theme-origin));
@@ -231,7 +222,7 @@ html.theme-reveal::view-transition-new(root) {
   to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
 }
 
-/* ============ 顶栏 ============ */
+/* 顶栏 */
 .app { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 
 .top-bar {
@@ -286,7 +277,7 @@ html.theme-reveal::view-transition-new(root) {
 .brand-title { font-weight: 700; font-size: 0.9375rem; letter-spacing: .2px; }
 .brand-sub { font-size: 0.6875rem; color: var(--md-on-surface-variant); letter-spacing: .4px; }
 
-/* MIUI 搜索框：无边框、浅灰填充、聚焦时蓝色描边 */
+/* 搜索框 */
 .top-search {
   flex: 1 1 auto;
   min-width: 0;
@@ -338,7 +329,7 @@ html.theme-reveal::view-transition-new(root) {
 
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 
-/* 分段控件：白色滑块 + 浅灰轨道 */
+/* 语言切换 */
 .seg {
   position: relative;
   display: inline-flex;
@@ -348,7 +339,6 @@ html.theme-reveal::view-transition-new(root) {
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-outline) 55%, transparent);
 }
-/* 滑块：宽度取一半，靠 :has() 判断哪一项被选中，滑动过去 */
 .seg::before {
   content: '';
   position: absolute;
@@ -425,7 +415,7 @@ html.theme-reveal::view-transition-new(root) {
 :not([data-theme="dark"]) .i-light { display: block; }
 :not([data-theme="dark"]) .i-dark { display: none; }
 
-/* ============ 布局：侧边栏 + 主区 ============ */
+/* 侧栏和正文 */
 .layout { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
 .sidebar {
@@ -478,7 +468,7 @@ html.theme-reveal::view-transition-new(root) {
 .nav-caption:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--mi-focus-ring); }
 .nav-caption svg { width: 1em; height: 1em; fill: currentColor; flex: none; opacity: .7; transition: transform var(--spring); }
 .nav-group.collapsed .nav-caption svg { transform: rotate(-90deg); }
-/* 分组展开 / 收起：用 grid-template-rows 0fr↔1fr 做真正的等高动画（不再是 max-height 猜值） */
+/* 分组内容高度不固定，用网格控制展开和收起。 */
 .nav-items {
   display: grid;
   grid-template-rows: 1fr;
@@ -534,7 +524,6 @@ html.theme-reveal::view-transition-new(root) {
   padding: 0 5px;
   border-radius: 999px;
 }
-/* 选中项：MIUI 用「淡蓝底 + 蓝字」表示 */
 .nav-item.active {
   background: var(--md-tertiary-container);
   color: var(--mi-accent-text);
@@ -584,8 +573,8 @@ html.theme-reveal::view-transition-new(root) {
 }
 .scrim.show { opacity: 1; }
 
-/* ============ 主内容区 ============ */
-/* 文档区：独立滚动容器 —— 滚动条只出现在正文右侧，不会贯穿到搜索框一栏 */
+/* 主内容区 */
+/* 正文单独滚动，顶栏和底栏保持不动。 */
 .main {
   flex: 1;
   min-width: 0;
@@ -598,10 +587,9 @@ html.theme-reveal::view-transition-new(root) {
   background: var(--md-surface);
   transition: background var(--trans);
 }
-/* 内容独立进场，不对整个滚动视图做变换，避免吸顶栏也跟着移动。 */
 .view-home { padding: 18px 28px 40px; }
 
-/* ---- 首页(渲染 index 页)与文章页共享文档排版 ---- */
+/* 文档排版 */
 .doc-body {
   max-width: 53.75rem;
   margin: 0 auto;
@@ -665,7 +653,7 @@ html.theme-reveal::view-transition-new(root) {
   padding: 1.5px 6px;
   border-radius: 7px;
 }
-/* 代码块：浅色主题下保持浅底；深色主题下更暗一档 */
+/* 代码块 */
 .doc-body pre {
   position: relative;
   font-family: var(--mono);
@@ -701,7 +689,7 @@ html.theme-reveal::view-transition-new(root) {
 .tok-tag { color: var(--tok-tag); }
 .tok-punct { color: var(--tok-com); }
 
-/* 代码块包裹层：复制按钮相对它定位，pre 内部滚动不影响按钮位置 */
+/* 复制按钮相对外层定位，不随代码滚动。 */
 .code-wrap { position: relative; }
 .doc-body .code-wrap pre { max-width: 100%; }
 .code-lang {
@@ -754,7 +742,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .doc-body li { margin: 5px 0; }
 .doc-body li p { margin: 5px 0; }
 
-/* API 签名块 + 说明卡片（MIUI 风格的圆角卡片） */
+/* 词条名称和说明 */
 .doc-body dt.sig {
   margin-top: 18px;
   position: relative;
@@ -840,7 +828,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .doc-body dd dt { font-weight: 700; margin-top: 8px; }
 .doc-body dd dd { border: 0; padding: 0 0 0 14px; background: none; }
 
-/* 表格：圆角卡片 + 浅灰表头 */
+/* 表格 */
 .doc-body table {
   border-collapse: separate;
   border-spacing: 0;
@@ -879,7 +867,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .doc-body i, .doc-body em { font-style: italic; }
 .doc-body mark { background: var(--md-mark); color: var(--md-on-surface); border-radius: 4px; padding: 0 2px; }
 
-/* 提示框：MIUI 圆角卡片 + 彩色标题 */
+/* 提示框 */
 .doc-body .admonition {
   margin: 16px 0;
   border-radius: var(--radius-l);
@@ -947,7 +935,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .doc-body img.doc-img-ok:hover { transform: scale(1.012); box-shadow: var(--elev-2); }
 .doc-body img.doc-img-ok:focus-visible { outline: 2px solid var(--mi-focus-ring); outline-offset: 3px; }
 
-/* 文档图片预览：使用独立的滚动区域，放大后不影响正文位置。 */
+/* 图片预览 */
 .image-viewer {
   margin: auto;
   padding: 0;
@@ -1021,7 +1009,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .doc-img-missing svg { width: 15px; height: 15px; fill: currentColor; flex: none; }
 .doc-img-missing code { font-family: var(--mono); font-size: 0.75rem; }
 
-/* 跳转定位高亮：单一淡蓝色，不干扰排版 */
+/* 锚点高亮 */
 .flash-anchor {
   border-radius: 12px;
   animation: flash-anchor 2.4s cubic-bezier(.2, .9, .25, 1);
@@ -1057,7 +1045,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   .flash-anchor, .flash-inline, .flash-anchor.sig, dl:has(> dt.flash-anchor) > dd { animation: none; }
 }
 
-/* ---- 文章页页头 ---- */
+/* 文章页页头 */
 .view-page { padding: 0 24px 40px; }
 
 .page-head {
@@ -1122,7 +1110,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .tonal-btn[disabled] { opacity: .45; cursor: default; box-shadow: none; transform: none; }
 .tonal-btn svg { width: 17px; height: 17px; fill: currentColor; }
 
-/* 章节芯片条 */
+/* 章节栏 */
 .page-toc {
   position: sticky;
   top: 56px;
@@ -1137,7 +1125,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   transition: border-color var(--trans);
 }
 .page-toc.stuck { border-bottom-color: var(--md-outline-variant); }
-/* 拖动热区保持 10px，用整数边框将可见滑块分为 2 / 3 / 4px。 */
+/* 滑块粗细随窗口变化，拖动区域固定为 10px。 */
 .page-toc { --toc-thumb-size: 2px; }
 @media (min-width: 1366px) { .page-toc { --toc-thumb-size: 3px; } }
 @media (min-width: 1800px) { .page-toc { --toc-thumb-size: 4px; } }
@@ -1158,22 +1146,26 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   background: var(--md-primary) content-box;
 }
 
+.toc-chip, .nav-btn, .chip {
+  font-family: var(--font);
+  font-size: clamp(14px, .875rem, 16px);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: .015em;
+}
 .toc-chip {
   flex: none;
   border: 0;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
-  font-family: var(--font);
-  font-size: 0.7813rem;
-  font-weight: 500;
-  padding: 6px 13px;
+  padding: 5px 1em;
   border-radius: 999px;
   cursor: pointer;
-  max-width: 220px;
+  max-width: min(18em, 75vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring), transform var(--spring);
+  transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring);
 }
 .toc-chip:hover { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
 .toc-chip.active {
@@ -1194,9 +1186,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-container);
   color: var(--md-on-surface);
-  font-family: var(--font);
-  font-size: 0.8125rem;
-  font-weight: 600;
   padding: 10px 16px;
   border-radius: var(--radius-l);
   cursor: pointer;
@@ -1211,13 +1200,13 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .nav-btn .nav-arrow { font-size: 1.0625rem; color: var(--mi-accent-text); line-height: 1; transition: transform var(--spring); }
 .nav-btn:hover .nav-arrow { transform: translateX(-3px); }
 .nav-btn.next:hover .nav-arrow { transform: translateX(3px); }
-.nav-btn .nav-label { color: var(--md-on-surface-variant); font-size: 0.75rem; }
+.nav-btn .nav-label { flex: none; white-space: nowrap; color: var(--md-on-surface-variant); font-size: .875em; }
 .nav-btn .nav-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-btn.next { text-align: right; margin-left: auto; }
 .nav-btn.next .nav-title { order: -1; }
 .nav-spacer { flex: 1; }
 
-/* ---- 搜索结果 ---- */
+/* 搜索结果 */
 .view-results { padding: 6px 24px 40px; }
 .results-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 14px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1227,12 +1216,9 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   background: var(--md-surface-container-high);
   color: var(--md-on-surface-variant);
   cursor: pointer;
-  padding: 7px 15px;
+  padding: 6px 1em;
   border-radius: 999px;
-  font-family: var(--font);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring), transform var(--spring);
+  transition: background var(--trans-fast), color var(--trans-fast), box-shadow var(--spring);
 }
 .chip:hover { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
 .chip.active {
@@ -1264,11 +1250,10 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border-color: var(--md-outline-variant);
 }
 .result-card:active { transform: scale(.992); }
-/* 按下快速响应，松手沿默认弹性曲线复位。 */
 :is(.hero-btn, .hero-link, .result-card, .chip, .toc-chip, .nav-item, .icon-btn, .nav-btn):active {
   transition-duration: 85ms;
 }
-/* 标签按下只改变底色，避免文字跟随按钮缩放、重新栅格化。 */
+/* 按下时不缩放标签，避免文字变形。 */
 :is(.toc-chip, .chip, .nav-item, .nav-caption, .nav-btn, .seg button):active {
   background-color: var(--mi-tint-strong);
   box-shadow: inset 0 0 0 1px var(--mi-tint-strong);
@@ -1334,7 +1319,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .empty svg { width: 56px; height: 56px; fill: var(--md-surface-container-highest); margin: 0 auto 14px; }
 .empty h3 { margin: 0 0 6px; color: var(--md-on-surface); }
 
-/* ============ 底部状态栏 ============ */
+/* 底部状态栏 */
 .status-bar {
   flex: none;
   display: flex;
@@ -1369,8 +1354,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 .status-shortcut { margin-left: auto; }
 
-/* ============ snackbar & progress ============ */
-/* 提示条与当前主题的卡片同色，用描边和阴影区分背景。 */
+/* 提示和进度 */
 .snackbar {
   position: fixed;
   left: calc(var(--sidebar-w) + (100vw - var(--sidebar-w)) / 2);
@@ -1427,7 +1411,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 .progress:not(.syncing) .progress-inner { transition: clip-path var(--spring); }
 
-/* ============ 更新询问对话框（Miuix DialogMotion） ============ */
+/* 更新对话框 */
 .dlg-scrim {
   position: fixed;
   inset: 0;
@@ -1506,7 +1490,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .dlg-btn[disabled] { opacity: .55; cursor: default; }
 .dialog-status { margin-top: 12px; font-size: 0.8125rem; color: var(--md-on-surface-variant); min-height: 18px; }
 
-/* 更新进度条：对话框内真实进度（下载 → 重建索引 → 写入本地） */
+/* 文档同步进度 */
 .dlg-progress { margin: 18px 0 4px; }
 .dlg-progress-head {
   display: flex;
@@ -1561,7 +1545,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   to { transform: translateX(80%); }
 }
 
-/* ============ 右键快捷菜单（MIUI 弹出层） ============ */
+/* 右键菜单 */
 .ctx-menu {
   position: fixed;
   z-index: 95;
@@ -1598,7 +1582,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .ctx-item:active { transform: scale(.985); }
 .ctx-item svg { width: 17px; height: 17px; fill: var(--md-on-surface-variant); flex: none; }
 
-/* 可点元素统一焦点环（MIUI 柔和蓝环） */
+/* 键盘焦点 */
 .dlg-btn:focus-visible,
 .ctx-item:focus-visible,
 .clear-btn:focus-visible,
@@ -1617,7 +1601,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 .result-card:focus-visible { outline-offset: -2px; }
 
-/* ============ ripple（MIUI 按下反馈） ============ */
+/* 按下时的水波纹 */
 .ripple-ink {
   position: absolute;
   border-radius: 50%;
@@ -1636,7 +1620,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   overflow: hidden;
 }
 
-/* 悬停 / 按压状态层：MIUI 的浅色覆盖层 */
 .sidebar-head .sidebar-count,
 .status-item,
 .results-count,
@@ -1645,7 +1628,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .nav-btn:focus-visible, .nav-btn:hover { background: var(--md-surface-container); }
 .dlg-btn:hover, .ctx-item:hover { box-shadow: inset 0 0 0 999px var(--mi-hover); }
 
-/* ============ 动画 ============ */
+/* 动画 */
 @keyframes rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
@@ -1668,7 +1651,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   55% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--md-error) 0%, transparent); }
 }
 
-/* 只动画首屏，避免长列表同时创建上百个动画。 */
+/* 只给首屏目录项加动画。 */
 .sidebar-nav .nav-item[style*="--i"] {
   animation: nav-in 255ms cubic-bezier(.22, 1, .36, 1) backwards;
   animation-delay: calc(var(--i) * 14ms);
@@ -1679,10 +1662,8 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   animation: spin 900ms linear infinite;
 }
 
-/* —— 灵动细节 —— */
-/* 清除按钮出现时弹一下 */
 .clear-btn:not([hidden]) { animation: pop-in var(--spring-pop) both; }
-/* 筛选按钮保持原位，切换时只移动指示框。 */
+/* 切换筛选时只移动指示框。 */
 .chips { position: relative; }
 .filter-slider {
   position: absolute;
@@ -1693,19 +1674,15 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--md-primary) 38%, transparent);
   background: color-mix(in srgb, var(--md-primary) 6%, transparent);
 }
-/* 目录项悬停时轻轻右移，像 MIUI 设置列表 */
 .nav-item:hover { transform: translateX(2px); }
-/* 搜索框聚焦时图标轻微放大，提示进入输入状态 */
 .top-search:focus-within .search-icon { transform: scale(1.08) rotate(-8deg); }
 @media (hover: hover) and (pointer: fine) {
   .top-search:hover:not(:focus-within) { border-color: color-mix(in srgb, var(--md-primary) 24%, transparent); }
   .hero-btn.primary:hover { box-shadow: 0 4px 14px color-mix(in srgb, var(--md-primary) 22%, transparent); }
 }
 .search-icon { transition: fill var(--trans-fast), transform var(--spring); }
-/* 语言分段切换：滑块滑动由 .seg::before 负责 */
 
 
-/* 空状态、弹层用弹出动画 */
 .empty { animation: pop-in var(--spring-pop) both; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1720,7 +1697,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 }
 
 
-/* ============ 首页（作者卡 / 文档索引 / README 预览） ============ */
+/* 首页 */
 .view-home { padding: 22px 28px 48px; }
 .home-wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 
@@ -1845,7 +1822,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .home-card-more:active { transform: scale(.96); }
 .home-card .doc-body { max-width: none; margin: 0; }
 
-/* ---- README 预览（迷你 markdown 渲染结果） ---- */
+/* README 预览 */
 .readme-body { font-size: 0.875rem; line-height: 1.8; color: var(--md-on-surface); }
 .readme-body.clamped {
   max-height: 420px;
@@ -1901,8 +1878,8 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   .home-card { padding: 14px 16px 18px; border-radius: var(--radius-l); }
 }
 
-/* ============ 响应式 ============ */
-/* 桌面侧栏保持固定内容宽度，整体滑出，不挤压目录文字。 */
+/* 响应式 */
+/* 收起时移动整个侧栏，保持目录宽度不变。 */
 #btnMenu .panel-icon { display: none; fill: none; }
 @media (min-width: 921px) {
   #btnMenu .drawer-icon { display: none; }
@@ -1920,7 +1897,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 @media (prefers-reduced-motion: reduce) {
   .sidebar, #btnMenu .panel-arrow { transition: none; }
 }
-/* 搜索框随窗口宽度分级缩放 */
 @media (max-width: 1180px) {
   .top-search { max-width: 520px; }
   .brand-sub { display: none; }
@@ -1965,7 +1941,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   .status-bar { gap: 8px; }
 }
 
-/* 窄屏给搜索独占一行，不让目录和操作按钮挤掉输入区。 */
+/* 窄屏下搜索框单独占一行。 */
 @media (max-width: 760px) {
   .top-bar { flex-wrap: wrap; height: auto; padding-block: 5px 9px; }
   .top-search { order: 1; flex: 0 0 100%; margin: 0; }
@@ -1983,7 +1959,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   .top-actions { gap: 0; }
 }
 
-/* ============ 滚动条（MIUI 细滚动条） ============ */
+/* 滚动条（MIUI 细滚动条） */
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -1997,10 +1973,6 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--md-on-surface) 34%, transparent); background-clip: content-box; }
 ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--md-primary) 55%, transparent); background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
-/* 注意：这里不能写标准的 scrollbar-width / scrollbar-color ——
-   Chromium 121+ 一旦看到这两个属性就会整套忽略 ::-webkit-scrollbar 规则，
-   打包后的 Electron（Chromium 130）里滚动条就会退回系统方角样式。
-   只保留 ::-webkit-scrollbar，Chromium / WebView / Electron 都吃这一套。 */
-/* 文档区与侧栏的滚动条贴合内容，不侵入顶栏/底栏 */
+/* Chromium 121 起，scrollbar-width 或 scrollbar-color 设为非 auto 值会覆盖自定义滚动条样式。 */
 .main::-webkit-scrollbar, .sidebar::-webkit-scrollbar { width: 12px; }
 

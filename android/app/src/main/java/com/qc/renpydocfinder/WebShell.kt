@@ -21,16 +21,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-/**
- * 手机版外壳（不含界面）：整屏 WebView 加载电脑版的网页 UI，并负责：
- *  1. 把电脑版网页资源与文档数据提供给 WebView —— 文档数据优先读 App 私有目录（可被应用内更新覆盖）；
- *  2. 给 index.html 内联注入手机适配（mobile-boot.js / mobile.css / mobile.js / mobile-update.js）；
- *  3. 提供 window.renpyDocUpdate 与 Android.* 桥接（更新检测、外链、原文下载、文档读写）；
- *  4. 系统栏尺寸换算成 CSS 变量推给网页（--shell-top/bottom/left/right）；
- *  5. 崩溃日志记录。
- *
- * 界面部分（加载中、崩溃对话框、主题）在 MainActivity 里用 Compose + Miuix 画。
- */
+/** 文档资源、系统栏尺寸和网页调用的 Android 接口。加载页和对话框见 MainActivity。 */
 class WebShell(
     private val ctx: Context,
     private val onPageStarted: () -> Unit,
@@ -48,14 +39,13 @@ class WebShell(
     /** 最近一次的系统栏尺寸（物理像素）：left, top, right, bottom */
     private var shellInsets: IntArray? = null
 
-    /* ---------------- 资源提供 ---------------- */
+    /* 本地资源 */
 
     private val webHandler = object : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
             if (path.isEmpty() || path == "index.html") {
                 val html = readAsset("web/index.html") ?: return null
-                /* 直接把引导脚本、样式、适配脚本内联进 HTML：
-                   不依赖任何外部资源是否加载成功，确保手机适配一定生效 */
+                /* 在 index.html 中插入手机端样式和脚本。 */
                 val boot = readAsset("mobile-boot.js") ?: ""
                 val css = readAsset("mobile.css") ?: ""
                 val mobile = readAsset("mobile.js") ?: ""
@@ -74,14 +64,13 @@ class WebShell(
                     ByteArrayInputStream(injected.toByteArray(Charsets.UTF_8))
                 )
             }
-            /* 文档数据一律优先读私有目录（可被应用内更新覆盖），没有再回退到 APK 内置资源 */
+            /* 优先读取更新过的文档，找不到时使用 APK 内置文件。 */
             if (path.startsWith("data/")) {
                 val bytes = docStore.read(path.removePrefix("data/"))
                 if (bytes != null) {
                     return WebResourceResponse("application/javascript", "utf-8", ByteArrayInputStream(bytes))
                 }
             }
-            /* 文档图片同样从私有目录提供 */
             if (path.startsWith("assets/docimg/")) {
                 val rel = path.removePrefix("assets/docimg/")
                 val bytes = docStore.readImage(rel)
@@ -89,7 +78,6 @@ class WebShell(
                     return WebResourceResponse(mimeOf(rel), null, ByteArrayInputStream(bytes))
                 }
             }
-            /* 其余资源都在 assets/web/ 下 */
             return assetsHandler.handle("web/" + path)
         }
     }
@@ -101,7 +89,7 @@ class WebShell(
             .build()
     }
 
-    /* ---------------- WebView ---------------- */
+    /* WebView */
 
     @SuppressLint("SetJavaScriptEnabled")
     fun buildWebView(context: Context): WebView {
@@ -150,7 +138,7 @@ class WebShell(
         return view
     }
 
-    /** 启动：先把 APK 内置文档释放到私有目录，再从私有目录加载页面 */
+    /** 首次加载网页前先解压内置文档。 */
     fun start() {
         val stamp = appVersionStamp()
         io.execute {
@@ -171,7 +159,7 @@ class WebShell(
         webView = null
     }
 
-    /* ---------------- 系统栏尺寸 → CSS 变量 ---------------- */
+    /* 系统栏尺寸 */
 
     fun pushInsets(left: Int, top: Int, right: Int, bottom: Int) {
         shellInsets = intArrayOf(left, top, right, bottom)
@@ -187,7 +175,7 @@ class WebShell(
         )
     }
 
-    /** 物理像素 → CSS px（网页里的 px 是独立像素，要按屏幕密度换算） */
+    /** 按屏幕密度把物理像素换算成 CSS 像素。 */
     private fun cssPx(physical: Int): String {
         val density = ctx.resources.displayMetrics.density
         val value = if (density > 0f) physical / density else physical.toFloat()
@@ -200,13 +188,13 @@ class WebShell(
         } catch (e: Exception) { /* 页面未就绪时忽略 */ }
     }
 
-    /** 网页主题变化 → WebView 底色跟着变（首帧/加载时不闪白） */
+    /** WebView 底色跟随网页主题，防止加载时闪白。 */
     fun applyWebBackground(dark: Boolean) {
         val color = if (dark) 0xFF000000.toInt() else 0xFFF7F7F7.toInt()
         main.post { webView?.setBackgroundColor(color) }
     }
 
-    /* ---------------- 返回键 ---------------- */
+    /* 返回键 */
 
     fun handleBack(onResult: (Boolean) -> Unit) {
         val view = webView
@@ -217,7 +205,7 @@ class WebShell(
         view.evaluateJavascript(BACK_JS) { result -> onResult(result == "\"true\"") }
     }
 
-    /* ---------------- JS 桥 ---------------- */
+    /* 网页接口 */
 
     inner class Bridge {
         @JavascriptInterface
@@ -289,7 +277,7 @@ class WebShell(
             try { docStore.abortUpdate() } catch (e: Exception) { /* ignore */ }
         }
 
-        /** 丢掉应用内更新的文档，恢复成 APK 内置文档 */
+        /** 恢复内置文档，会覆盖已下载的版本。 */
         @JavascriptInterface
         fun resetDocs(): Boolean = try {
             docStore.resetToBundled(appVersionStamp())
@@ -297,7 +285,7 @@ class WebShell(
             false
         }
 
-        /** 下载文本（RST / HTML），由原生侧发请求，绕开网页的跨域限制 */
+        /** 由 Android 下载 RST 和 HTML，避免 WebView 的跨域限制。 */
         @JavascriptInterface
         fun fetchText(token: String?, url: String?) {
             val t = token ?: return
@@ -333,7 +321,7 @@ class WebShell(
         main.post { evaluate(js) }
     }
 
-    /* ---------------- 工具 ---------------- */
+    /* 工具 */
 
     private fun readAsset(path: String): String? = try {
         ctx.assets.open(path).use { it.readBytes().toString(Charsets.UTF_8) }
@@ -371,7 +359,7 @@ class WebShell(
         catch (e: Exception) { /* ignore */ }
     }
 
-    /* ---------------- 崩溃日志 ---------------- */
+    /* 崩溃日志 */
 
     fun installCrashHandler() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -385,7 +373,7 @@ class WebShell(
         }
     }
 
-    /** 取出上次的崩溃日志（读完即删），交给界面弹一个 Miuix 对话框 */
+    /** 读取后删除日志，避免下次启动重复提示。 */
     fun takeCrashLog(): String? {
         val file = java.io.File(ctx.filesDir, CRASH_LOG)
         if (!file.exists()) return null
@@ -401,7 +389,7 @@ class WebShell(
         const val UA = "RenPyDoc-Finder/1.0"
         private const val HOME_URL = "https://appassets.androidplatform.net/web/index.html"
 
-        /** 返回键：先关侧边栏，再交给网页的 Esc（电脑版的返回逻辑） */
+        /** 返回键先关侧栏，再交给网页处理 Esc。 */
         private const val BACK_JS = "(function(){" +
             "var sb=document.querySelector('.sidebar');" +
             "if(sb&&sb.classList.contains('open')){sb.classList.remove('open');" +

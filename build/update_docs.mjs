@@ -1,14 +1,7 @@
-/* ============================================================
- * RenPyDoc Finder — 文档更新脚本（Node，零依赖，Node >= 18）
- * 用法：
- *   node update_docs.mjs            # 更新文档 + 图片，并自动重建索引
- *   node update_docs.mjs --no-build # 只更新，不重建
- * 说明：
- *   中文：git 克隆/拉取 https://gitee.com/kurororo666/Renpydoc-ranslate
- *        并按 RST 中的 .. image:: / .. figure:: 引用抓取图片；
- *        引用 SDK GUI 模板（oshs/game/...）的图从 Ren'Py 源码仓库补齐
- *   英文：按本地清单下载 HTML，并按 _images/ 引用抓取官方图片
- * ============================================================ */
+/* 更新中英文文档和插图（Node.js 18 及以上）
+ * node build/update_docs.mjs 默认重建索引，传入 --no-build 可跳过。
+ * 中文文档中 oshs/game 下的图片来自 Ren'Py 的 GUI 模板。
+ */
 import { execSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, dirname, basename } from 'node:path'

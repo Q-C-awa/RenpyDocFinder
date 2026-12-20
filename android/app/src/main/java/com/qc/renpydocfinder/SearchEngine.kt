@@ -4,17 +4,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * 搜索内核：与桌面版（assets/app.js）完全一致的匹配与打分逻辑。
- *
- * - 中文：整串命中 > 二元组覆盖 + 子序列紧凑度 > 子序列命中
- * - 英文/代码：整词 > 前缀 > 子串 > trigram Dice 模糊 > 编辑距离纠错
- * - 多词为 AND；用「|」分组为 OR；引号内为短语
- * - 标题命中额外加分；API 词条单独成组参与排序
- */
+/** 文档搜索。空格分隔的词需要同时命中，竖线分组时命中一组即可，引号内按短语匹配。 */
 class SearchEngine(private val pages: List<DocPage>) {
 
-    /** 半开区间 [start, end)，与 JS 版本一致 */
+    /** 匹配区间包含 start，不含 end。 */
     data class Span(val start: Int, val end: Int)
 
     class Entry(
@@ -111,7 +104,7 @@ class SearchEngine(private val pages: List<DocPage>) {
         }
     }
 
-    /* ---------------- 查询解析 ---------------- */
+    /* 查询解析 */
 
     fun tokenize(query: String): List<Token> {
         val out = ArrayList<Token>(4)
@@ -142,7 +135,7 @@ class SearchEngine(private val pages: List<DocPage>) {
         return Token(raw, norm, hasCjk, isPhrase, if (hasCjk) buf.toString() else "")
     }
 
-    /* ---------------- 打分 ---------------- */
+    /* 打分 */
 
     private fun tokenScoreEntry(entry: Entry, token: Token): Pair<Double, List<Span>>? {
         if (token.isPhrase) {
@@ -316,7 +309,7 @@ class SearchEngine(private val pages: List<DocPage>) {
         return out
     }
 
-    /* ---------------- 搜索入口 ---------------- */
+    /* 搜索入口 */
 
     fun search(query: String): Outcome {
         val t0 = System.nanoTime()
@@ -368,7 +361,7 @@ class SearchEngine(private val pages: List<DocPage>) {
         return Outcome(termHits, pageHits.take(70), max(1L, (t1 - t0) / 1000000L))
     }
 
-    /* ---------------- 摘要与高亮 ---------------- */
+    /* 摘要与高亮 */
 
     fun collectSpans(text: String, tokens: List<Token>): List<Span> {
         val spans = ArrayList<Span>(16)
@@ -466,7 +459,7 @@ class SearchEngine(private val pages: List<DocPage>) {
         return Snippet(prefix + win + suffix, shifted)
     }
 
-    /* ---------------- 工具 ---------------- */
+    /* 工具 */
 
     companion object {
         private val WORD_RE = Regex("[a-z0-9_\\u0024]+(?:\\.[a-z0-9_\\u0024]+)*")

@@ -4,20 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.File
 
-/**
- * 文档私有目录（/data/data/<包名>/files/docs/current/）。
- *
- * 为什么这么做：
- *  以前文档数据直接打包在 APK 的 assets 里，更新文档必须重新打包 APK；
- *  现在首次启动时把 APK 内置的文档（assets 里 web/data 下的 js）释放到私有目录，
- *  网页里的 /web/data/xxx.js 一律从私有目录读，应用内更新也只写这个目录，
- *  所以更新完刷新页面就是新文档，不需要重装。
- *
- * 目录结构：
- *   files/docs/current/      生效中的文档（meta.js + *.chunk.N.js + *.pages.N.js）
- *   files/docs/staging/      更新中的临时目录，写完后整体替换 current
- *   files/docs/extract-tmp/  释放内置文档时的临时目录
- */
+/** 文档目录。current 存放当前文档，staging 用于在线更新，extract-tmp 用于解压内置文档。 */
 class DocStore(private val ctx: Context) {
 
     private val root = File(ctx.filesDir, "docs")
@@ -36,7 +23,7 @@ class DocStore(private val ctx: Context) {
         emptyList()
     }
 
-    /** 把 APK 内置文档释放到私有目录；force=true 时用内置数据覆盖用户更新过的文档 */
+    /** 解压内置文档。force 为 true 时覆盖已下载的版本。 */
     @Synchronized
     fun ensureBundled(force: Boolean = false, bundleStamp: String = ""): Boolean {
         if (!force && isReady() && !needsRefresh(bundleStamp)) return true
@@ -52,8 +39,7 @@ class DocStore(private val ctx: Context) {
                     out.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-            /* 文档图片（assets/web/assets/docimg）也一起释放，网页里的 assets/docimg/... 从私有目录读；
-               图片缺失不应该让整个释放失败，所以单独兜一层 */
+            /* 图片缺失不影响正文解压。 */
             try {
                 copyAssetDir("web/assets/docimg", File(tmp, "docimg"))
             } catch (e: Exception) { /* 没有图片也能正常用 */ }
@@ -66,11 +52,7 @@ class DocStore(private val ctx: Context) {
         return swapIn(tmp)
     }
 
-    /**
-     * 需要重新释放内置文档吗：
-     *  - 用户在应用内更新过（marker=update）：不覆盖，保留用户的新文档
-     *  - 否则比较 APK 版本戳，换代了就用新 APK 自带的文档刷新一次
-     */
+    /** 用户更新过的文档不随 APK 升级覆盖。内置文档按 APK 版本判断是否重新解压。 */
     private fun needsRefresh(bundleStamp: String): Boolean {
         if (bundleStamp.isEmpty()) return false
         val marker = File(currentDir, MARKER)
@@ -125,7 +107,7 @@ class DocStore(private val ctx: Context) {
         }
     }
 
-    /* ---------------- 应用内更新 ---------------- */
+    /* 应用内更新 */
 
     @Synchronized
     fun beginUpdate(): Boolean {
@@ -145,7 +127,7 @@ class DocStore(private val ctx: Context) {
         }
     }
 
-    /** 更新写入完成后整体替换（改名失败时退化为逐文件复制） */
+    /** 写入完成后替换整个目录。重命名失败时逐个复制文件。 */
     @Synchronized
     fun commitUpdate(): Boolean {
         if (!File(stagingDir, "meta.js").isFile) return false
@@ -199,7 +181,7 @@ class DocStore(private val ctx: Context) {
             .toString()
     }
 
-    /* ---------------- 内部工具 ---------------- */
+    /* 内部工具 */
 
     /** meta.js 形如 window.RPD_META = JSON.parse("<转义后的 JSON>"); */
     private fun parseMeta(text: String): JSONObject? {
@@ -227,7 +209,7 @@ class DocStore(private val ctx: Context) {
         }
     }
 
-    /** 只允许简单的文件名，挡掉 ../ 之类的路径穿越 */
+    /** 只允许文件名，不能带目录。 */
     private fun safeName(name: String): String? {
         val base = name.substringAfterLast('/')
         if (base.isEmpty() || base.contains("..")) return null
@@ -238,7 +220,7 @@ class DocStore(private val ctx: Context) {
     companion object {
         /** 文档来源标记：bundle = APK 内置，update = 应用内更新 */
         private const val MARKER = ".source"
-        /** 释放内置文档时的 APK 版本戳，换代后自动刷新一次 */
+        /** 上次解压内置文档时的 APK 版本。 */
         private const val STAMP = ".stamp"
     }
 }

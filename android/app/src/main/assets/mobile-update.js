@@ -1,13 +1,4 @@
-/* RenpyDoc 手机版文档更新引擎（在电脑版 app.js 之后执行）
- *
- * 以前的手机版把文档数据打包在 APK 里，更新文档要重新打包；现在改成：
- *   1) 启动时 Kotlin 侧把 APK 内置文档释放到私有目录 /files/docs/current/
- *   2) 网页里的 data/*.js 一律从私有目录读（Kotlin 的 webHandler 负责）
- *   3) 更新时在这里下载最新文档源、用 build/core.js 现场重建索引、
- *      再通过 Bridge 写进私有目录并整体替换，刷新页面即生效
- *
- * 这个文件覆盖 window.renpyDocUpdate.syncDocs，电脑版 app.js 的更新对话框逻辑完全不用改。
- */
+/* 手机端文档更新。用 core.js 重建索引，全部写入后再替换 files/docs/current。 */
 (function () {
   'use strict'
 
@@ -17,7 +8,7 @@
   var EN_BASE = 'https://www.renpy.org/doc/html/'
   var CHUNK_BYTES = 1400000
 
-  /* ---------------- 桥接：token 化的异步调用 ---------------- */
+  /* 用 token 区分异步请求 */
   var myPending = {}
   var seq = 0
   var origBridgeResult = window.__rpdBridgeResult
@@ -50,7 +41,7 @@
     }
   }
 
-  /* ---------------- core.js 按需加载 ---------------- */
+  /* core.js 按需加载 */
   var coreLoading = null
   function ensureCore() {
     if (window.RPDCore) return Promise.resolve(window.RPDCore)
@@ -68,7 +59,7 @@
     return coreLoading
   }
 
-  /* ---------------- 小工具 ---------------- */
+  /* 辅助函数 */
   function runPool(items, limit, fn) {
     var index = 0
     var workers = []
@@ -95,13 +86,13 @@
 
   function baseName(name) { return String(name).split('/').pop() }
 
-  /* ---------------- 重建数据（对齐 build/build.mjs） ---------------- */
+  /* 重建索引，输出格式与 build/build.mjs 一致。 */
   function buildFiles(texts) {
     var C = window.RPDCore
     var zhSlugs = Object.keys(texts.zh).sort()
     var enSlugs = Object.keys(texts.en).sort()
 
-    /* 中文跨文件 :ref: 需要先收集 label -> 页面 */
+    /* 先记录标签所在的页面，供跨文件引用使用。 */
     var labelMap = {}
     zhSlugs.forEach(function (slug) {
       var raw = texts.zh[slug] || ''
@@ -143,7 +134,7 @@
       try { zhNav = C.parseZhNav(texts.zh['index']) } catch (e) { /* 保持空目录 */ }
     }
 
-    /* 英文 API 词条并入中文索引，中文界面也能直接搜英文名 */
+    /* 中文索引同时收录英文 API 名称。 */
     var enBySlug = {}
     enPages.forEach(function (p) { enBySlug[p.slug] = p })
     zhPages.forEach(function (zp) {
@@ -212,7 +203,7 @@
     return { files: out, meta: metaObj }
   }
 
-  /* ---------------- 主流程：下载 -> 重建 -> 写入私有目录 ---------------- */
+  /* 同步文档 */
   var syncing = false
   function sync(payload) {
     if (syncing) return Promise.resolve({ ok: false, message: '已有更新任务在进行中' })
@@ -293,7 +284,7 @@
 
   window.RPDDocs = { sync: sync, info: docsInfo, reset: reset }
 
-  /* 接管电脑版 app.js 的同步入口：对话框、进度条、刷新逻辑都不用改 */
+  /* 注册手机端同步方法。 */
   if (window.renpyDocUpdate) {
     window.renpyDocUpdate.syncDocs = function (payload) { return sync(payload) }
     window.renpyDocUpdate.docsInfo = docsInfo

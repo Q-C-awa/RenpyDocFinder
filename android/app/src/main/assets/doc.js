@@ -1,11 +1,10 @@
-/* RenpyDoc Finder 手机版 —— 文档正文增强（高亮 / 复制 / 图片 / 内链 / 章节跟随）
-   与桌面版同一套行为，但体积更小、只服务于 WebView 内的本地文档。 */
+/* WebView 文档正文 */
 (function () {
   'use strict'
 
   var bridge = (typeof Android !== 'undefined' && Android) ? Android : null
 
-  /* ---------------- 关键字表（与桌面版一致） ---------------- */
+  /* 语法高亮 */
   var PY_KW = ('and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield').split(' ')
   var PY_BUILTIN = ('abs all any bin bool bytes callable chr classmethod compile complex delattr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash help hex id input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print property range repr reversed round set setattr slice sorted staticmethod str sum super tuple type vars zip self cls None True False').split(' ')
   var RENPY_KW = ('define default init python early hide screen label menu return call jump if elif else while for in with at transform image style translate say window nvl centered extend voice scene show play queue stop pause pass and or not is from import as def class break continue try except finally raise global nonlocal lambda yield assert del on action contains use transclude block time true false textbutton imagebutton text key timer bar vbar hbox vbox grid fixed frame window viewport side drag draggable droppable drag_group imagemap hotspot hotbar ground insensitive mousearea null input button add has modal tag zorder variant predict roll_forward sensitive event music sound audio replaced replace behind onlayer layer end').split(' ')
@@ -159,7 +158,7 @@
     return out
   }
 
-  /* ---------------- 正文增强 ---------------- */
+  /* 正文增强 */
   function applyCode(root) {
     var pres = root.querySelectorAll('pre')
     for (var i = 0; i < pres.length; i++) {
@@ -171,7 +170,7 @@
       if (lang !== 'text') {
         try { pre.innerHTML = highlightCode(src, lang) } catch (e) { /* 保持原文 */ }
       }
-      /* 包进相对定位容器：复制按钮固定在右上角，代码横向滚动时按钮不再跟着跑 */
+      /* 复制按钮放在 pre 外，不随代码滚动。 */
       var wrap = document.createElement('div')
       wrap.className = 'code-block'
       pre.parentNode.insertBefore(wrap, pre)
@@ -193,7 +192,7 @@
     }
   }
 
-  /* 图片：先找随包资源，再退回在线源（与桌面版同一套候选顺序） */
+  /* 优先使用本地图片。 */
   function applyImages(root) {
     var imgs = root.querySelectorAll('img[data-docimg]')
     for (var i = 0; i < imgs.length; i++) {
@@ -236,7 +235,7 @@
     }
   }
 
-  /* ---------------- 链接与复制 ---------------- */
+  /* 链接与复制 */
   function handleLink(a) {
     var href = a.getAttribute('href') || ''
     if (href.indexOf('PAGE:') === 0) {
@@ -277,7 +276,7 @@
     if (a && handleLink(a)) e.preventDefault()
   }, false)
 
-  /* ---------------- 章节跟随（供顶部芯片高亮） ---------------- */
+  /* 当前章节 */
   window.scrollToAnchor = function (id) {
     if (!id) return
     var el = document.getElementById(id)
@@ -298,7 +297,7 @@
       if (top <= 12) current = nodes[i].id
       else break
     }
-    /* 只在真正滚到某个标题上方时才上报，避免页面顶部误选第一个标题 */
+    /* 滚过标题后再通知页面切换章节。 */
     if (current && current !== lastSection) {
       lastSection = current
       bridge.onSection(current)
@@ -310,7 +309,7 @@
     window.requestAnimationFrame(reportSection)
   }, { passive: true })
 
-  /* ---------------- 启动 ---------------- */
+  /* 启动 */
   function start() {
     var root = document.querySelector('.doc-body') || document.body
     applyImages(root)

@@ -1,6 +1,4 @@
-/* RenpyDoc 手机外壳引导（在电脑版页面脚本之前执行）
- * 1) 默认主题设为浅色（用户没选过时）
- * 2) 提供 window.renpyDocUpdate：更新检测 / 打开外链 / 同步（电脑版 app.js 已预留这套接口） */
+/* 在 app.js 加载前设置默认主题和 Android 接口。 */
 (function () {
   'use strict'
 

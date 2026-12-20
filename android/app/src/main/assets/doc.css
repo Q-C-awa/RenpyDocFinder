@@ -1,5 +1,4 @@
-/* RenpyDoc Finder 手机版 —— 文档正文样式
-   颜色与电脑版 assets/style.css 的 MD3 token 一致，并带进入动画。 */
+/* WebView 文档样式 */
 :root {
   --surface: #fef7ff;
   --surface-2: #f3edf7;
