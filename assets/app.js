@@ -1106,6 +1106,10 @@
         probe.onload = function () {
           img.src = src
           img.classList.add('doc-img-ok')
+          img.tabIndex = 0
+          img.setAttribute('role', 'button')
+          img.setAttribute('aria-haspopup', 'dialog')
+          img.setAttribute('aria-label', '查看大图' + (img.alt ? '：' + img.alt : ''))
         }
         probe.onerror = tryNext
         probe.src = src
@@ -2542,7 +2546,71 @@
   }
 
   /* ---------------- 事件绑定 ---------------- */
+  function bindImageViewer() {
+    var viewer = $('#imageViewer')
+    var stage = viewer.querySelector('.image-stage')
+    var picture = stage.querySelector('img')
+    var zoom = $('#imageZoom')
+    var close = $('#imageClose')
+    var source = null
+
+    function fit() {
+      if (!viewer.open || !picture.naturalWidth) return
+      var enlarged = viewer.classList.contains('zoomed')
+      // 使用不受滚动条影响的外框尺寸，缩回时恢复到相同大小。
+      var padding = parseFloat(getComputedStyle(stage).paddingLeft) * 2
+      var width = stage.offsetWidth - padding, height = stage.offsetHeight - padding
+      var scale = Math.min(width / picture.naturalWidth, height / picture.naturalHeight)
+      if (enlarged) scale = Math.max(1, scale * 2)
+      picture.style.width = Math.floor(picture.naturalWidth * scale) + 'px'
+      picture.style.height = 'auto'
+      stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2
+      stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2
+    }
+    function toggleZoom() {
+      var enlarged = viewer.classList.toggle('zoomed')
+      zoom.textContent = enlarged ? '适应窗口' : '放大'
+      fit()
+    }
+    function open(img) {
+      if (viewer.open) return
+      source = img
+      var figure = img.closest('figure')
+      var caption = figure && figure.querySelector('figcaption')
+      $('#imageCaption').textContent = (caption && caption.textContent.trim()) || img.alt || '图片预览'
+      picture.alt = img.alt
+      picture.src = img.currentSrc || img.src
+      viewer.classList.remove('zoomed')
+      zoom.textContent = '放大'
+      viewer.showModal()
+      if (picture.complete) fit()
+    }
+    picture.addEventListener('load', fit)
+    window.addEventListener('resize', fit)
+    zoom.addEventListener('click', toggleZoom)
+    picture.addEventListener('click', toggleZoom)
+    close.addEventListener('click', function () { viewer.close() })
+    viewer.addEventListener('click', function (e) {
+      if (e.target === viewer || e.target === stage) viewer.close()
+    })
+    viewer.addEventListener('close', function () {
+      picture.removeAttribute('src')
+      if (source && source.isConnected) source.focus({ preventScroll: true })
+      source = null
+    })
+    viewer.addEventListener('keydown', function (e) { e.stopPropagation() })
+    els.scroller.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('img.doc-img-ok')) {
+        e.preventDefault()
+        e.stopPropagation()
+        open(e.target)
+      }
+    })
+    return open
+  }
+
   function bindEvents() {
+    var previewImage = bindImageViewer()
     var debouncedSearch = debounce(runSearch, 60)
     els.searchInput.addEventListener('input', debouncedSearch)
     /* 已有搜索词时，再次点击/聚焦搜索框直接回到搜索结果视图 */
@@ -2619,6 +2687,11 @@
 
     /* 文档内链接与内联关键词复制（首页与文章页） */
     function docClick(e) {
+      if (e.target.matches('img.doc-img-ok')) {
+        e.preventDefault()
+        previewImage(e.target)
+        return
+      }
       var codeEl = e.target.closest ? e.target.closest('code.copyable') : null
       if (codeEl) {
         copyText(codeEl.textContent, '已复制：' + codeEl.textContent)

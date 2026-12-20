@@ -916,6 +916,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
   line-height: 1.6;
 }
 .doc-body img.doc-img-ok {
+  cursor: zoom-in;
   max-width: 100%;
   height: auto;
   border-radius: var(--radius-l);
@@ -923,6 +924,42 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
   transition: transform var(--spring), box-shadow var(--spring);
 }
 .doc-body img.doc-img-ok:hover { transform: scale(1.012); box-shadow: var(--elev-2); }
+.doc-body img.doc-img-ok:focus-visible { outline: 2px solid var(--mi-focus-ring); outline-offset: 3px; }
+
+/* 文档图片预览：使用独立的滚动区域，放大后不影响正文位置。 */
+.image-viewer {
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 1600px);
+  max-width: none;
+  height: 90vh;
+  max-height: 90dvh;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-xl);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: var(--elev-3);
+  overflow: hidden;
+}
+.image-viewer[open] { display: flex; flex-direction: column; }
+.image-viewer::backdrop { background: rgba(0, 0, 0, .62); }
+.image-toolbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 20px; }
+.image-toolbar span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9375rem; font-weight: 600; }
+.image-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--md-surface);
+  padding: 12px;
+}
+.image-stage img { flex: none; margin: auto; cursor: zoom-in; border-radius: var(--radius-s); }
+.image-viewer.zoomed img { cursor: zoom-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .image-viewer[open] { animation: image-open var(--trans); }
+  @keyframes image-open { from { transform: scale(.97); opacity: 0; } }
+}
 .doc-body .line-block { margin: 12px 0; padding-left: 6px; border-left: 2px solid var(--md-outline-variant); }
 .doc-body .line-block .line { margin: 3px 0; }
 

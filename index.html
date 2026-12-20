@@ -126,6 +126,15 @@
   </footer>
 </div>
 
+<dialog class="image-viewer" id="imageViewer" aria-label="查看大图">
+  <div class="image-toolbar">
+    <span id="imageCaption"></span>
+    <button type="button" class="tonal-btn" id="imageZoom">放大</button>
+    <button type="button" class="icon-btn" id="imageClose" aria-label="关闭大图" title="关闭 (Esc)" autofocus><svg><use href="#i-close"></use></svg></button>
+  </div>
+  <div class="image-stage"><img alt="" draggable="false"></div>
+</dialog>
+
 <div class="snackbar" id="snackbar" role="status"></div>
 <div class="progress" id="progressBar"><div class="progress-inner"></div></div>
 
