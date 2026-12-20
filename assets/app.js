@@ -226,6 +226,7 @@
     function finish() {
       root.classList.remove('theme-reveal')
       root.style.removeProperty('--theme-origin')
+      root.style.removeProperty('--theme-button-radius')
       root.style.removeProperty('--theme-radius')
       toast('已切换为' + (next === 'dark' ? '深色' : '浅色') + '主题')
     }
@@ -239,6 +240,7 @@
     var y = rect.top + rect.height / 2
     var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
     root.style.setProperty('--theme-origin', x + 'px ' + y + 'px')
+    root.style.setProperty('--theme-button-radius', Math.min(rect.width, rect.height) / 2 + 'px')
     root.style.setProperty('--theme-radius', Math.ceil(radius + 1) + 'px')
     root.classList.add('theme-reveal')
     var transition = document.startViewTransition(commit)

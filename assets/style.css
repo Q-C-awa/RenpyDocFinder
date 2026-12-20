@@ -213,10 +213,15 @@ html.theme-reveal::view-transition-new(root) {
 html.theme-reveal::view-transition-old(root) { z-index: 1; }
 html.theme-reveal::view-transition-new(root) {
   z-index: 2;
-  animation: theme-circle 460ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: theme-circle 520ms linear both;
 }
 @keyframes theme-circle {
+  /* 先覆盖图标和按钮，再按窗口大小展开，避免宽屏首帧掠过右上角。 */
   from { clip-path: circle(0px at var(--theme-origin)); }
+  16% {
+    clip-path: circle(var(--theme-button-radius) at var(--theme-origin));
+    animation-timing-function: cubic-bezier(.42, .03, .21, 1);
+  }
   to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
 }
 
