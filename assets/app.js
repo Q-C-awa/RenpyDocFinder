@@ -2588,10 +2588,43 @@
     var picture = stage.querySelector('img')
     var zoom = $('#imageZoom')
     var close = $('#imageClose')
-    var source = null
+    var source = null, panelMotion = null, zoomMotion = null
 
+    function animatePanel(closing) {
+      var style = getComputedStyle(viewer)
+      var current = { transform: style.transform, opacity: style.opacity }
+      if (panelMotion) panelMotion.cancel()
+      panelMotion = null
+      viewer.classList.toggle('closing', closing)
+      if (motionPreference.matches || !viewer.animate || document.hidden) {
+        if (closing) viewer.close()
+        return
+      }
+      // 用原图在视口中的可见中心作为缩放原点，长图也不会从屏幕外飞入。
+      var from = source.getBoundingClientRect(), box = viewer.getBoundingClientRect()
+      var x = (Math.max(0, from.left) + Math.min(innerWidth, from.right)) / 2
+      var y = (Math.max(0, from.top) + Math.min(innerHeight, from.bottom)) / 2
+      if (!closing) viewer.style.transformOrigin = (x - box.left) + 'px ' + (y - box.top) + 'px'
+      var small = { transform: 'scale(.84)', opacity: 0 }
+      var motion = panelMotion = viewer.animate(closing ? [current, small] : [small, { transform: 'none', opacity: 1 }], {
+        duration: closing ? 170 : 300,
+        easing: closing ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.22,1,.36,1)',
+        fill: 'both'
+      })
+      motion.onfinish = function () {
+        if (panelMotion !== motion) return
+        panelMotion = null
+        if (closing) viewer.close()
+        motion.cancel()
+      }
+    }
+    function dismiss() {
+      if (viewer.open && !viewer.classList.contains('closing')) animatePanel(true)
+    }
     function fit() {
       if (!viewer.open || !picture.naturalWidth) return
+      if (zoomMotion) zoomMotion.cancel()
+      zoomMotion = null
       var enlarged = viewer.classList.contains('zoomed')
       // 使用不受滚动条影响的外框尺寸，缩回时恢复到相同大小。
       var padding = parseFloat(getComputedStyle(stage).paddingLeft) * 2
@@ -2604,9 +2637,21 @@
       stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2
     }
     function toggleZoom() {
+      if (!picture.naturalWidth || viewer.classList.contains('closing')) return
+      // 从当前可见位置过渡到最终布局，快速反向时不跳帧。
+      var before = picture.getBoundingClientRect()
       var enlarged = viewer.classList.toggle('zoomed')
       zoom.textContent = enlarged ? '适应窗口' : '放大'
       fit()
+      if (motionPreference.matches || !picture.animate || !before.width) return
+      var after = picture.getBoundingClientRect()
+      var panelScale = viewer.getBoundingClientRect().width / viewer.offsetWidth
+      var dx = (before.left - after.left) / panelScale
+      var dy = (before.top - after.top) / panelScale
+      zoomMotion = picture.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + before.width / after.width + ')' },
+        { transform: 'none' }
+      ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' })
     }
     function open(img) {
       if (viewer.open) return
@@ -2618,18 +2663,27 @@
       picture.src = img.currentSrc || img.src
       viewer.classList.remove('zoomed')
       zoom.textContent = '放大'
+      viewer.classList.remove('closing')
       viewer.showModal()
       if (picture.complete) fit()
+      animatePanel(false)
     }
     picture.addEventListener('load', fit)
     window.addEventListener('resize', fit)
     zoom.addEventListener('click', toggleZoom)
     picture.addEventListener('click', toggleZoom)
-    close.addEventListener('click', function () { viewer.close() })
+    close.addEventListener('click', dismiss)
+    viewer.addEventListener('cancel', function (e) {
+      e.preventDefault()
+      dismiss()
+    })
     viewer.addEventListener('click', function (e) {
-      if (e.target === viewer || e.target === stage) viewer.close()
+      if (e.target === viewer || e.target === stage) dismiss()
     })
     viewer.addEventListener('close', function () {
+      if (viewer.open) return
+      if (zoomMotion) zoomMotion.cancel()
+      zoomMotion = null
       picture.removeAttribute('src')
       if (source && source.isConnected) source.focus({ preventScroll: true })
       source = null

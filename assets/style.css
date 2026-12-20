@@ -978,8 +978,11 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 .image-stage img { flex: none; margin: auto; cursor: zoom-in; border-radius: var(--radius-s); }
 .image-viewer.zoomed img { cursor: zoom-out; }
 @media (prefers-reduced-motion: no-preference) {
-  .image-viewer[open] { animation: image-open var(--trans); }
-  @keyframes image-open { from { transform: scale(.97); opacity: 0; } }
+  .image-viewer::backdrop { transition: opacity var(--trans); }
+  .image-viewer.closing::backdrop { opacity: 0; transition-duration: 170ms; }
+  @starting-style { .image-viewer[open]::backdrop { opacity: 0; } }
+  .image-stage img { transform-origin: top left; }
+  .image-viewer:not(.zoomed) .image-stage { overflow: hidden; }
 }
 .doc-body .line-block { margin: 12px 0; padding-left: 6px; border-left: 2px solid var(--md-outline-variant); }
 .doc-body .line-block .line { margin: 3px 0; }
