@@ -40,6 +40,9 @@
   --md-mark: #ffe08a;
   --md-code-bg: #f0f0f0;
   --md-pre-bg: #f5f7fb;
+  --sig-bg: #edf1f7;
+  --sig-fg: #1c2b40;
+  --sig-accent: #5982ba;
   --md-pre-fg: #233044;
   --md-admon-note: #eaf2ff;
   --md-admon-warn: #fff4e5;
@@ -135,6 +138,9 @@
   --md-mark: #6b5200;
   --md-code-bg: #2d2d2d;
   --md-pre-bg: #171d28;
+  --sig-bg: #2c3542;
+  --sig-fg: #edf3fc;
+  --sig-accent: #8fb6e8;
   --md-pre-fg: #e1e9f5;
   --md-admon-note: #16283f;
   --md-admon-warn: #3a2c12;
@@ -755,15 +761,34 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 /* API 签名块 + 说明卡片（MIUI 风格的圆角卡片） */
 .doc-body dt.sig {
   margin-top: 18px;
-  padding: 11px 15px;
-  background: var(--md-tertiary-container);
-  color: var(--md-on-tertiary-container);
+  position: relative;
+  padding: 11px 15px 11px 24px;
+  background: var(--sig-bg);
+  color: var(--sig-fg);
   border-radius: var(--radius-l) var(--radius-l) 0 0;
   font-family: var(--mono);
-  font-size: 0.8438rem;
+  font-size: .9375rem;
   font-weight: 600;
+  line-height: 1.65;
   scroll-margin-top: var(--anchor-offset);
 }
+.doc-body dt.sig::before {
+  content: '';
+  position: absolute;
+  top: 1em;
+  left: 12px;
+  width: 3px;
+  height: 1.1em;
+  border-radius: 999px;
+  background: var(--sig-accent);
+}
+.doc-body dt.sig code {
+  font-size: inherit;
+  font-weight: inherit;
+  background: transparent;
+  padding: 0;
+}
+.doc-body dt.sig code.copyable:hover { background: var(--mi-hover); }
 .doc-body dd {
   margin: 0;
   padding: 12px 15px 15px;
@@ -1009,9 +1034,9 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 }
 .flash-anchor.sig { animation: flash-anchor-sig 2.4s cubic-bezier(.2, .9, .25, 1); }
 @keyframes flash-anchor-sig {
-  18% { background: color-mix(in srgb, var(--md-primary) 22%, var(--md-tertiary-container)); }
-  80% { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-tertiary-container)); }
-  100% { background: var(--md-tertiary-container); }
+  18% { background: color-mix(in srgb, var(--md-primary) 22%, var(--sig-bg)); }
+  80% { background: color-mix(in srgb, var(--md-primary) 8%, var(--sig-bg)); }
+  100% { background: var(--sig-bg); }
 }
 dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2, .9, .25, 1); }
 @keyframes flash-anchor-dd {
