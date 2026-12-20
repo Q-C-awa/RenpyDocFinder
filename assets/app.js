@@ -183,9 +183,7 @@
     pageToc: $('#pageToc'),
     pageBody: $('#pageBody'),
     topSource: $('#topSource'),
-    statusZh: $('#statusZh'),
     statusEn: $('#statusEn'),
-    statusGenerated: $('#statusGenerated'),
     statusUpdate: $('#statusUpdate')
   }
 
@@ -2212,9 +2210,9 @@
   function renderStatus() {
     if (!META) return
     var d = META.generated ? new Date(META.generated) : null
-    els.statusZh.innerHTML = iconRef('check') + '中文 ' + esc(META.docZh.pages || 0) + ' 页'
-    els.statusEn.innerHTML = iconRef('check') + '英文 ' + esc(META.docEn.pages || 0) + ' 页' + (META.docEn.version ? ' · v' + esc(META.docEn.version) : '')
-    els.statusGenerated.textContent = d ? ('索引生成于 ' + d.toLocaleString()) : ''
+    els.statusEn.textContent = META.docEn.version ? 'Ren’Py ' + META.docEn.version : 'Ren’Py'
+    els.statusEn.title = '中文 ' + (META.docZh.pages || 0) + ' 页 · 英文 ' + (META.docEn.pages || 0) + ' 页' +
+      (d ? '\n索引生成于 ' + d.toLocaleString() : '')
   }
 
   /* ---------------- 更新检测 ---------------- */
@@ -2223,7 +2221,8 @@
     var status = els.statusUpdate
     status.classList.remove('has-update')
     els.btnUpdate.classList.add('spinning')
-    status.innerHTML = iconRef('refresh') + '<span>正在检查更新…</span>'
+    status.title = '正在检查文档更新'
+    status.textContent = '检查中…'
     doUpdateCheck()
       .then(function (info) {
         els.btnUpdate.classList.remove('spinning')
@@ -2235,18 +2234,21 @@
           status.classList.add('has-update')
           var parts = []
           if (zhOut) parts.push('中文文档有更新' + (info.zh.sha ? ' (' + String(info.zh.sha).slice(0, 7) + ')' : ''))
-          if (enOut) parts.push('英文文档已更新到 v' + esc(info.en.version))
-          status.innerHTML = iconRef('error') + '<span>' + esc(parts.join('；')) + ' — 点击查看详情</span>'
+          if (enOut) parts.push('英文文档已更新到 v' + info.en.version)
+          status.title = parts.join('；') + '，点击查看详情'
+          status.textContent = '有更新'
           showUpdateDialog(info)
         } else {
           els.updateBadge.hidden = true
-          status.innerHTML = iconRef('cloud-done') + '<span>文档已是最新（' + (manual ? '手动检查' : '自动检查') + '）</span>'
+          status.title = '文档已是最新，点击重新检查'
+          status.textContent = '已是最新'
         }
       })
       .catch(function (err) {
         els.btnUpdate.classList.remove('spinning')
         els.updateBadge.hidden = true
-        status.innerHTML = iconRef('cloud-off') + '<span>无法检查更新：' + esc(err && err.message ? err.message : err) + '</span>'
+        status.title = '无法检查更新：' + (err && err.message ? err.message : err)
+        status.textContent = '检查失败'
         if (manual) toast('更新检查失败：' + esc(err && err.message ? err.message : err) + '。请确认网络，或使用桌面版（自带后台检查）。', 7000)
       })
   }
