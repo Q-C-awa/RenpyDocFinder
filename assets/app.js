@@ -1522,7 +1522,7 @@
   var HOME = {
     author: 'QC',
     avatar: 'https://i2.hdslb.com/bfs/face/eeaf2141ed7b9a8b8d95802462d4266cfde25a90.jpg',
-    profile: 'https://github.com/Q-C-awa',
+    profile: 'https://space.bilibili.com/582755147',
     repo: 'https://github.com/Q-C-awa/RenpyDocFinder',
     readme: 'https://github.com/Q-C-awa/RenpyDocFinder/blob/main/README.zh-CN.md',
     zhRepo: 'https://gitee.com/kurororo666/Renpydoc-ranslate',
@@ -1641,7 +1641,7 @@
     var enPages = (META && META.docEn && META.docEn.pages) || 0
     var enVer = (META && META.docEn && META.docEn.version) || ''
     var h = '<section class="home-hero">'
-    h += '<a class="hero-avatar-wrap" href="' + HOME.profile + '" title="作者 ' + HOME.author + ' · GitHub 主页">'
+    h += '<a class="hero-avatar-wrap" href="' + HOME.profile + '" title="作者 ' + HOME.author + ' · B站主页">'
     h += '<img class="hero-avatar" src="' + HOME.avatar + '" alt="' + HOME.author + '" referrerpolicy="no-referrer" onerror="this.style.display=&quot;none&quot;">'
     h += '<span class="hero-avatar-fallback">' + HOME.author + '</span>'
     h += '</a>'
