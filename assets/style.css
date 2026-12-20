@@ -11,7 +11,8 @@
 
 :root {
   /* —— Miuix 浅色配色 —— */
-  --md-primary: #3482ff;
+  --md-primary: #1762d1;
+  --mi-accent-text: #0b51b5;
   --md-on-primary: #ffffff;
   --md-primary-container: #5d9bff;
   --md-on-primary-container: #ffffff;
@@ -19,17 +20,17 @@
   --md-on-secondary-container: #303030;
   --md-tertiary: #3482ff;
   --md-tertiary-container: #eaf2ff;
-  --md-on-tertiary-container: #3482ff;
+  --md-on-tertiary-container: var(--mi-accent-text);
   --md-surface: #f7f7f7;
   --md-surface-dim: #efefef;
   --md-surface-container: #ffffff;
   --md-surface-container-high: #f0f0f0;
   --md-surface-container-highest: #e8e8e8;
   --md-on-surface: #000000;
-  --md-on-surface-variant: rgba(0, 0, 0, .6);
+  --md-on-surface-variant: #505967;
   --md-outline: #d9d9d9;
   --md-outline-variant: #e0e0e0;
-  --md-error: #e94634;
+  --md-error: #bb3028;
   --md-error-container: #fdf6f4;
   --md-on-error-container: #410002;
   --md-inverse-surface: #1f1f1f;
@@ -46,16 +47,16 @@
   --md-admon-see: #f0f0f0;
   --md-table-border: #e8e8e8;
   --md-table-head: #f0f0f0;
-  --tok-kw: #1a6ff0;
-  --tok-str: #d1443c;
-  --tok-com: #8a8f98;
+  --tok-kw: #145bc0;
+  --tok-str: #b4312c;
+  --tok-com: #596675;
   --tok-num: var(--mi-ok);
   --tok-lbl: #8b46c9;
-  --tok-dec: #d97706;
-  --tok-builtin: #0f8f9e;
-  --tok-fn: #7c4dff;
-  --tok-op: #6b7280;
-  --tok-prop: #e2551f;
+  --tok-dec: #995000;
+  --tok-builtin: #006973;
+  --tok-fn: #6138d1;
+  --tok-op: #535e70;
+  --tok-prop: #ac3d10;
   /* —— 圆角 —— */
   --radius-s: 10px;
   --radius-m: 14px;
@@ -83,9 +84,9 @@
   --anchor-offset: 152px;
   /* —— 语义色 / 状态层（MIUI 的悬停、按压层与焦点环） —— */
   color-scheme: light;
-  --mi-info: #1a6ff0;
-  --mi-warn: #d97706;
-  --mi-ok: #2f9e5b;
+  --mi-info: var(--mi-accent-text);
+  --mi-warn: #914b00;
+  --mi-ok: #136c3d;
   --mi-soft: #7db4ff;
   --mi-hover: rgba(0, 0, 0, .05);
   --mi-press: rgba(0, 0, 0, .09);
@@ -99,7 +100,8 @@
 
 [data-theme="dark"] {
   /* —— Miuix 深色配色 —— */
-  --md-primary: #277af7;
+  --md-primary: #2464cd;
+  --mi-accent-text: #9ac6ff;
   --md-on-primary: #ffffff;
   --md-primary-container: #338fe4;
   --md-on-primary-container: #ffffff;
@@ -107,17 +109,17 @@
   --md-on-secondary-container: #d9d9d9;
   --md-tertiary: #4788ff;
   --md-tertiary-container: #2b3b54;
-  --md-on-tertiary-container: #4788ff;
+  --md-on-tertiary-container: var(--mi-accent-text);
   --md-surface: #000000;
   --md-surface-dim: #000000;
   --md-surface-container: #242424;
   --md-surface-container-high: #292929;
   --md-surface-container-highest: #2d2d2d;
   --md-on-surface: #f2f2f2;
-  --md-on-surface-variant: rgba(255, 255, 255, .5);
+  --md-on-surface-variant: #bec7d4;
   --md-outline: #404040;
   --md-outline-variant: #393939;
-  --md-error: #f12522;
+  --md-error: #ff9189;
   --md-error-container: #2e0603;
   --md-on-error-container: #ffdad6;
   --md-inverse-surface: #f2f2f2;
@@ -136,7 +138,7 @@
   --md-table-head: #2d2d2d;
   --tok-kw: var(--mi-soft);
   --tok-str: var(--mi-ok);
-  --tok-com: #8b949e;
+  --tok-com: #a6b1bf;
   --tok-num: #e3b37f;
   --tok-lbl: #c8a7e0;
   --tok-dec: #d4b878;
@@ -296,8 +298,7 @@ html.theme-reveal::view-transition-new(root) {
   color: var(--md-on-surface);
   min-width: 0;
 }
-.top-search input::placeholder { color: var(--md-on-surface-variant); opacity: .85; transition: opacity var(--trans-fast); }
-.top-search input:focus::placeholder { opacity: .5; }
+.top-search input::placeholder { color: var(--md-on-surface-variant); opacity: 1; }
 .top-search input { caret-color: var(--md-primary); }
 
 .clear-btn {
@@ -426,7 +427,7 @@ html.theme-reveal::view-transition-new(root) {
   animation: pop-in var(--spring-pop) both;
   font-size: 11px;
   font-weight: 600;
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   background: var(--md-tertiary-container);
   border-radius: 999px;
   padding: 2px 9px;
@@ -519,7 +520,7 @@ html.theme-reveal::view-transition-new(root) {
 /* 选中项：MIUI 用「淡蓝底 + 蓝字」表示 */
 .nav-item.active {
   background: var(--md-tertiary-container);
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   font-weight: 700;
   font-size: 13.2px;
   animation: tint-in 260ms cubic-bezier(.3, 1.22, .46, 1) both;
@@ -527,7 +528,7 @@ html.theme-reveal::view-transition-new(root) {
 .nav-item.active .n-fallback {
   background: color-mix(in srgb, var(--md-primary) 14%, transparent);
   border-color: transparent;
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
 }
 
 .nav-empty { padding: 18px 12px; font-size: 13px; color: var(--md-on-surface-variant); text-align: center; }
@@ -546,7 +547,7 @@ html.theme-reveal::view-transition-new(root) {
   text-align: left;
   font-family: var(--font);
   font-size: 13px;
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   padding: 7px 10px;
   border-radius: 999px;
   text-decoration: none;
@@ -627,7 +628,7 @@ html.theme-reveal::view-transition-new(root) {
 }
 .doc-body p { margin: var(--doc-para-gap) 0; }
 .doc-body a {
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   text-decoration: none;
   border-radius: 3px;
   background-image: linear-gradient(currentColor, currentColor);
@@ -865,7 +866,7 @@ code.copyable:active { background: color-mix(in srgb, var(--md-primary) 26%, tra
 [data-theme="dark"] .doc-body .admonition.tip .admonition-title,
 [data-theme="dark"] .doc-body .admonition.important .admonition-title { color: var(--mi-ok); }
 .doc-body .admonition.seealso { background: var(--md-admon-see); }
-.doc-body .admonition.seealso .admonition-title { color: var(--md-primary); }
+.doc-body .admonition.seealso .admonition-title { color: var(--mi-accent-text); }
 
 .doc-body .doc-figure { margin: 18px 0; text-align: center; }
 .doc-body .doc-figure img {
@@ -1060,7 +1061,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .toc-chip:active { transform: scale(.95); }
 .toc-chip.active {
   background: var(--md-tertiary-container);
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
 
@@ -1091,7 +1092,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border-color: color-mix(in srgb, var(--md-primary) 45%, var(--md-outline-variant));
 }
 .nav-btn:active { transform: scale(.985); }
-.nav-btn .nav-arrow { font-size: 17px; color: var(--md-primary); line-height: 1; transition: transform var(--spring); }
+.nav-btn .nav-arrow { font-size: 17px; color: var(--mi-accent-text); line-height: 1; transition: transform var(--spring); }
 .nav-btn:hover .nav-arrow { transform: translateX(-3px); }
 .nav-btn.next:hover .nav-arrow { transform: translateX(3px); }
 .nav-btn .nav-label { color: var(--md-on-surface-variant); font-size: 12px; }
@@ -1121,7 +1122,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .chip:active { transform: scale(.96); }
 .chip.active {
   background: var(--md-tertiary-container);
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   box-shadow: none;
 }
 
@@ -1192,7 +1193,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   white-space: nowrap;
   min-width: 0;
 }
-.result-title code { font-family: var(--mono); font-size: 14.5px; color: var(--md-primary); background: none; padding: 0; }
+.result-title code { font-family: var(--mono); font-size: 14.5px; color: var(--mi-accent-text); background: none; padding: 0; }
 .result-bread {
   font-size: 12.5px;
   color: var(--md-on-surface-variant);
@@ -1205,7 +1206,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .result-snippet { font-size: 14px; color: var(--md-on-surface-variant); line-height: 1.7; word-break: break-word; }
 .result-snippet mark { background: var(--md-mark); color: var(--md-on-surface); border-radius: 4px; padding: 0 2px; }
 .result-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--md-on-surface-variant); }
-.result-foot .go { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--md-primary); font-weight: 600; }
+.result-foot .go { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--mi-accent-text); font-weight: 600; }
 .result-foot .go svg { width: 14px; height: 14px; fill: currentColor; transition: transform var(--spring); }
 .result-card:hover .result-foot .go svg { transform: translateX(3px); }
 
@@ -1245,7 +1246,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border-color: transparent;
   animation: pulse-soft 2.6s ease-in-out infinite;
 }
-.status-shortcut { margin-left: auto; opacity: .75; }
+.status-shortcut { margin-left: auto; }
 
 /* ============ snackbar & progress ============ */
 /* MIUI 提示条：深色胶囊 + 白色文字，从下方轻轻弹起 */
@@ -1283,6 +1284,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   border-radius: 8px;
   transition: background var(--trans-fast);
 }
+[data-theme="dark"] .snackbar .snack-act { color: #0b51b5; }
 .snackbar .snack-act:hover { background: color-mix(in srgb, var(--mi-soft) 18%, transparent); }
 
 .progress {
@@ -1404,7 +1406,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   transition: color var(--trans-fast);
 }
 .dlg-progress-track {
@@ -1719,7 +1721,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   padding: 5px 12px;
   border-radius: 999px;
   background: var(--md-surface-container-high);
-  color: var(--md-primary);
+  color: var(--mi-accent-text);
   transition: background var(--trans-fast), transform var(--spring);
 }
 .home-card-more:hover { background: var(--md-surface-container-highest); }
@@ -1742,7 +1744,7 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
 .readme-body p { margin: 10px 0; }
 .readme-body ul, .readme-body ol { margin: 10px 0; padding-left: 24px; }
 .readme-body li { margin: 5px 0; }
-.readme-body a { color: var(--md-primary); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color var(--trans-fast); }
+.readme-body a { color: var(--mi-accent-text); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color var(--trans-fast); }
 .readme-body a:hover { border-bottom-color: currentColor; }
 .readme-body code { font-family: var(--mono); font-size: .9em; background: var(--md-code-bg); padding: 1.5px 6px; border-radius: 7px; }
 .readme-body pre {
