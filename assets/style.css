@@ -1061,14 +1061,27 @@ dl:has(> dt.flash-anchor) > dd { animation: flash-anchor-dd 2.4s cubic-bezier(.2
   gap: 8px;
   overflow-x: auto;
   margin: 0 -24px 4px;
-  padding: 8px 24px 10px;
+  padding: 8px 24px 7px;
   background: var(--md-surface);
   border-bottom: 1px solid transparent;
   transition: border-color var(--trans);
 }
 .page-toc.stuck { border-bottom-color: var(--md-outline-variant); }
-.page-toc::-webkit-scrollbar { height: 4px; }
-.page-toc::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--md-on-surface) 18%, transparent); border-radius: 4px; }
+/* 增大横向拖动热区，保留 4px 可见滑块，避免全局透明边框吃掉按下态。 */
+.page-toc::-webkit-scrollbar { height: 10px; }
+.page-toc::-webkit-scrollbar-thumb {
+  min-width: 44px;
+  min-height: 0;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--md-on-surface) 28%, transparent) content-box;
+}
+.page-toc::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 48%, transparent) content-box;
+}
+.page-toc::-webkit-scrollbar-thumb:active {
+  background: var(--md-primary) content-box;
+}
 
 .toc-chip {
   flex: none;
