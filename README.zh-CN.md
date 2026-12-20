@@ -1,8 +1,7 @@
 # RenPyDoc Finder — Ren'Py 文档查询助手
 
 Ren'Py 文档的离线浏览与智能搜索工具：收录**英文原版文档**与**社区中文翻译**，
-纯本地数据、可完全离线使用。**电脑端是原生 WinUI 3 应用**（Windows App SDK 里的
-`Microsoft.UI.Xaml` 控件库，不是用网页去模仿 WinUI 外观）。
+界面与原版文档一致，纯本地数据、可完全离线使用。
 
 > English README: [README.md](README.md)
 
@@ -12,14 +11,9 @@ Ren'Py 文档的离线浏览与智能搜索工具：收录**英文原版文档**
 - 首页有作者卡（QC + 头像 + GitHub 仓库入口）、原版文档索引，以及离线可看的 README 预览。
 - 布局照搬原版：左侧分组目录、右侧正文、正文上方章节快捷栏。
 - 完全离线：页面、图片、搜索索引都预生成在 `data/`（约 8.7 MB）。
-- 电脑端界面用**真 WinUI 3 控件**写：`NavigationView` 左侧分组目录、`AutoSuggestBox` 搜索框、
-  `SelectorBar` 语言切换、`ContentDialog` 更新提示、`InfoBar` 提示块、自适应全宽顶栏；
-  正文用 `TextBlock` / `RichTextBlock` / `Grid` / `Image` / `ScrollViewer` 原生渲染，
-  代码块带 Ren'Py / Python 语法高亮与一键复制。
-- 动效全部走 WinUI 自带能力：内容分批入场、连通动画（结果标题飞到文档标题）、
-  Composition 逐项上浮淡入、卡片悬停投影。
-- 同一份数据也驱动一套自包含网页 UI（`index.html` + Miuix 风格 CSS，零外部依赖），
-  手机版就是内嵌这套页面；直接用浏览器打开 `index.html` 也能用。
+- 界面按 Miuix（MIUI / HyperOS）设计语言重写：配色取 `miuix` 的 lightColorScheme / darkColorScheme，
+  圆角 16dp、胶囊 999dp、MiSans 字体栈、folmeSpring 风格的弹性动效；仍是手写 CSS、零外部依赖
+  （无 CDN、无在线字体），双击 `index.html` 即可用。
 
 ## 来源与致谢
 
@@ -56,15 +50,8 @@ GitHub raw）。都找不到时页面会显示一条提示说明缺哪个文件�
 
 ## 快速开始
 
-在项目根目录运行 `python python/app.py` 或 `npm start`，Windows 下默认打开原生 WinUI 3 窗口。也可以直接运行：
-
-    winui\publish\win-x64\RenpyDocFinder.exe
-
-自带 .NET 与 Windows App SDK 运行时，整个目录可以拷走直接用。默认进入中文翻译版，
-右上角 `中文 / EN` 切到英文原版。加 `--selftest` 启动会把数据加载、建索引、搜索、
-正文渲染和界面链路的自检结果写到 `selftest.txt`。
-
-网页版：直接双击 `index.html`（手机版内嵌的也是它）。
+直接双击 `index.html`；需要本地服务器时用 `python -m http.server 8080` 或 `node serve.mjs`。
+应用默认进入中文翻译版，顶栏 `中文 / EN` 可切到英文原版。
 
 ## 重建索引
 
@@ -83,13 +70,11 @@ GitHub raw）。都找不到时页面会显示一条提示说明缺哪个文件�
 
 ## 目录结构
 
-    winui/              电脑端 WinUI 3 应用（C# + Microsoft.UI.Xaml）
-    index.html          网页版入口（手机版内嵌的就是它）
+    index.html          应用入口
     assets/             style.css（Miuix / MIUI 风格）、app.js（界面 + 搜索）、ico/（窗口图标）
     data/               meta.js（侧边目录结构、更新源）+ zh/en 分块 + manifest.json
     build/              core.js（解析器）、build.mjs、update_docs.mjs、update_docs.py
-    android/            手机版（WebView 外壳 + Miuix 加载/崩溃界面）
-    electron/ python/ src-tauri/   早先的可选桌面外壳
+    electron/ python/ src-tauri/   可选的桌面外壳
     tools/icon.ps1      图标缩放工具
 
 ## 数据结构
